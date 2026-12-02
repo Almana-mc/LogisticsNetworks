@@ -29,7 +29,10 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
 
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -38,15 +41,16 @@ import java.util.Map;
 public final class TransferCapabilityCache {
     private static final Direction[] DIRECTIONS = Direction.values();
 
-    private record CapKey(ResourceKey<Level> dim, long pos, int dir) {
+    // Per-block capability lookups
+    @SuppressWarnings("unchecked")
+    private static final class BlockCaps {
+        final BlockCapabilityCache<IItemHandler, Direction>[] items = new BlockCapabilityCache[DIRECTIONS.length + 1];
+        final BlockCapabilityCache<IFluidHandler, Direction>[] fluids = new BlockCapabilityCache[DIRECTIONS.length + 1];
+        final EnergySides energy = new EnergySides();
     }
 
-    private record PosKey(ResourceKey<Level> dim, long pos) {
-    }
-
-    private final Map<CapKey, BlockCapabilityCache<IItemHandler, Direction>> items = new HashMap<>();
-    private final Map<CapKey, BlockCapabilityCache<IFluidHandler, Direction>> fluids = new HashMap<>();
-    private final Map<PosKey, EnergySides> energy = new HashMap<>();
+    private final Map<ResourceKey<Level>, Long2ObjectOpenHashMap<BlockCaps>> blocks = new HashMap<>();
+    private final FilterItemData.ReadCache filters = FilterItemData.createReadCache();
     private StorageOperation storageOperation;
 
     public StorageOperation storageOperation() {
@@ -54,17 +58,17 @@ public final class TransferCapabilityCache {
     }
 
     public FilterItemData.ReadCache filterCache() {
-        return storageOperation != null ? storageOperation.filters : FilterItemData.createReadCache();
+        return storageOperation != null ? filters : FilterItemData.createReadCache();
     }
 
     public final class StorageOperation implements AutoCloseable {
         private final StorageOperation previous;
         private final Map<Object, IItemHandler[]> handlers = new IdentityHashMap<>();
-        private final FilterItemData.ReadCache filters = FilterItemData.createReadCache();
 
         private StorageOperation() {
             previous = storageOperation;
             storageOperation = this;
+            filters.nextPass();
         }
 
         private IItemHandler itemHandler(StorageEndpoint endpoint, @Nullable IItemHandler buffer,
@@ -94,9 +98,10 @@ public final class TransferCapabilityCache {
         if (level.getBlockState(pos).getBlock() instanceof ChestBlock) {
             return getItemHandler(level, pos, Direction.UP);
         }
+        BlockCaps caps = caps(level, pos);
         List<IItemHandler> found = new ArrayList<>(6);
         for (Direction face : DIRECTIONS) {
-            IItemHandler handler = getItemHandler(level, pos, face);
+            IItemHandler handler = itemHandler(caps, level, pos, face);
             if (handler != null && !containsIdentity(found, handler)) {
                 found.add(handler);
             }
@@ -237,8 +242,7 @@ public final class TransferCapabilityCache {
     }
 
     IEnergyStorage findEnergyHandler(ServerLevel level, BlockPos pos, IoSide side) {
-        EnergySides sides = energy.computeIfAbsent(new PosKey(level.dimension(), pos.asLong()),
-                key -> new EnergySides());
+        EnergySides sides = caps(level, pos).energy;
         Direction dir = side.direction();
         if (dir != null) return sides.side(level, pos, dir);
         if (side == IoSide.NONE) return MekanismCompat.isMekanismBlock(level, pos) ? null : sides.side(level, pos, null);
@@ -262,13 +266,15 @@ public final class TransferCapabilityCache {
     }
 
     public void evict(ResourceKey<Level> dim, BlockPos pos) {
-        long packed = pos.asLong();
-        for (int d = 0; d <= DIRECTIONS.length; d++) {
-            CapKey key = new CapKey(dim, packed, d);
-            items.remove(key);
-            fluids.remove(key);
+        Long2ObjectOpenHashMap<BlockCaps> caps = blocks.get(dim);
+        if (caps != null) {
+            caps.remove(pos.asLong());
         }
-        energy.remove(new PosKey(dim, packed));
+    }
+
+    private BlockCaps caps(ServerLevel level, BlockPos pos) {
+        return blocks.computeIfAbsent(level.dimension(), dim -> new Long2ObjectOpenHashMap<>())
+                .computeIfAbsent(pos.asLong(), key -> new BlockCaps());
     }
 
     private static int sideIndex(@Nullable Direction dir) {
@@ -276,17 +282,25 @@ public final class TransferCapabilityCache {
     }
 
     private IItemHandler getItemHandler(ServerLevel level, BlockPos pos, @Nullable Direction dir) {
-        BlockCapabilityCache<IItemHandler, Direction> cache = items.computeIfAbsent(
-                new CapKey(level.dimension(), pos.asLong(), sideIndex(dir)),
-                k -> BlockCapabilityCache.create(Capabilities.ItemHandler.BLOCK, level, pos, dir));
-        return cache.getCapability();
+        return itemHandler(caps(level, pos), level, pos, dir);
+    }
+
+    private static IItemHandler itemHandler(BlockCaps caps, ServerLevel level, BlockPos pos, @Nullable Direction dir) {
+        BlockCapabilityCache<IItemHandler, Direction>[] caches = caps.items;
+        int index = sideIndex(dir);
+        if (caches[index] == null) {
+            caches[index] = BlockCapabilityCache.create(Capabilities.ItemHandler.BLOCK, level, pos, dir);
+        }
+        return caches[index].getCapability();
     }
 
     private IFluidHandler getFluidHandler(ServerLevel level, BlockPos pos, @Nullable Direction dir) {
-        BlockCapabilityCache<IFluidHandler, Direction> cache = fluids.computeIfAbsent(
-                new CapKey(level.dimension(), pos.asLong(), sideIndex(dir)),
-                k -> BlockCapabilityCache.create(Capabilities.FluidHandler.BLOCK, level, pos, dir));
-        return cache.getCapability();
+        BlockCapabilityCache<IFluidHandler, Direction>[] caches = caps(level, pos).fluids;
+        int index = sideIndex(dir);
+        if (caches[index] == null) {
+            caches[index] = BlockCapabilityCache.create(Capabilities.FluidHandler.BLOCK, level, pos, dir);
+        }
+        return caches[index].getCapability();
     }
 
     private static <T> boolean containsIdentity(List<T> values, T candidate) {
@@ -468,6 +482,7 @@ public final class TransferCapabilityCache {
         private final BlockCapabilityCache<IEnergyStorage, Direction>[] caches =
                 new BlockCapabilityCache[DIRECTIONS.length + 1];
         private static final IEnergyStorage[] NO_HANDLERS = new IEnergyStorage[0];
+        private final IEnergyStorage[] found = new IEnergyStorage[DIRECTIONS.length];
         private IEnergyStorage[] combinedOf = NO_HANDLERS;
         private IEnergyStorage combined;
 
@@ -482,29 +497,36 @@ public final class TransferCapabilityCache {
 
         @Nullable
         IEnergyStorage all(ServerLevel level, BlockPos pos) {
-            List<IEnergyStorage> found = new ArrayList<>(DIRECTIONS.length);
+            int count = 0;
             for (Direction face : DIRECTIONS) {
                 IEnergyStorage handler = side(level, pos, face);
-                if (handler != null && !containsIdentity(found, handler)) found.add(handler);
+                if (handler != null && !seen(count, handler)) found[count++] = handler;
             }
-            if (found.size() <= 1) {
+            if (count <= 1) {
                 combinedOf = NO_HANDLERS;
                 combined = null;
-                return found.isEmpty() ? null : found.get(0);
+                return count == 0 ? null : found[0];
             }
-            if (!sameHandlers(found)) {
-                combinedOf = found.toArray(IEnergyStorage[]::new);
+            if (!sameHandlers(count)) {
+                combinedOf = Arrays.copyOf(found, count);
                 combined = new CombinedEnergyHandler(combinedOf);
             }
             return combined;
         }
 
-        private boolean sameHandlers(List<IEnergyStorage> found) {
-            if (found.size() != combinedOf.length) return false;
-            for (int i = 0; i < combinedOf.length; i++) {
-                if (found.get(i) != combinedOf[i]) return false;
+        private boolean sameHandlers(int count) {
+            if (count != combinedOf.length) return false;
+            for (int i = 0; i < count; i++) {
+                if (found[i] != combinedOf[i]) return false;
             }
             return true;
+        }
+
+        private boolean seen(int count, IEnergyStorage handler) {
+            for (int i = 0; i < count; i++) {
+                if (found[i] == handler) return true;
+            }
+            return false;
         }
     }
 }

@@ -49,18 +49,42 @@ public final class FilterItemData {
     public static final int MAX_NBT_RAW_LENGTH = 4096;
     private static final String NBT_OP_EQUALS = "=";
 
+    private static final int MAX_CACHED_VIEWS = 8192;
+
     public static final class ReadCache {
         private final IdentityHashMap<ItemStack, CachedItemView> itemViews = new IdentityHashMap<>();
         final IdentityHashMap<ItemStack, ModFilterData.CachedModView> modViews = new IdentityHashMap<>();
         final IdentityHashMap<ItemStack, NameFilterData.CachedNameView> nameViews = new IdentityHashMap<>();
         final Map<String, NameFilterData.ValidationResult> namePatterns = new HashMap<>();
+        private long pass;
 
         private ReadCache() {
         }
+
+        // Views trusted within one pass
+        public void nextPass() {
+            pass++;
+            if (itemViews.size() > MAX_CACHED_VIEWS) itemViews.clear();
+            if (modViews.size() > MAX_CACHED_VIEWS) modViews.clear();
+            if (nameViews.size() > MAX_CACHED_VIEWS) nameViews.clear();
+        }
     }
 
-    private record CachedItemView(@Nullable FilterSettings settings, @Nullable GeneralFilterConfig config,
-            @Nullable CustomData customData, ItemFilterView view) {
+    private static final class CachedItemView {
+        private final FilterSettings settings;
+        private final GeneralFilterConfig config;
+        private final CustomData customData;
+        private final ItemFilterView view;
+        private long pass;
+
+        private CachedItemView(@Nullable FilterSettings settings, @Nullable GeneralFilterConfig config,
+                @Nullable CustomData customData, ItemFilterView view, long pass) {
+            this.settings = settings;
+            this.config = config;
+            this.customData = customData;
+            this.view = view;
+            this.pass = pass;
+        }
     }
 
     private record ItemFilterSlot(
@@ -1160,15 +1184,17 @@ public final class FilterItemData {
     }
 
     private static ItemFilterView getItemFilterView(ItemStack stack, @Nullable ReadCache readCache) {
+        CachedItemView cached = readCache == null ? null : readCache.itemViews.get(stack);
+        if (cached != null && readCache.pass > 0 && cached.pass == readCache.pass) {
+            return cached.view;
+        }
         FilterSettings settings = stack.get(LogisticsDataComponents.FILTER_SETTINGS);
         GeneralFilterConfig config = stack.get(LogisticsDataComponents.FILTER_ENTRIES);
         CustomData customData = stack.get(DataComponents.CUSTOM_DATA);
-        if (readCache != null) {
-            CachedItemView cached = readCache.itemViews.get(stack);
-            if (cached != null && cached.settings() == settings && cached.config() == config
-                    && cached.customData() == customData) {
-                return cached.view();
-            }
+        if (cached != null && cached.settings == settings && cached.config == config
+                && cached.customData == customData) {
+            cached.pass = readCache.pass;
+            return cached.view;
         }
 
         LegacyComponentMigration.migrateGeneralFilter(stack, null);
@@ -1177,7 +1203,7 @@ public final class FilterItemData {
         customData = stack.get(DataComponents.CUSTOM_DATA);
         ItemFilterView built = buildItemFilterView(stack, settings, config);
         if (readCache != null) {
-            readCache.itemViews.put(stack, new CachedItemView(settings, config, customData, built));
+            readCache.itemViews.put(stack, new CachedItemView(settings, config, customData, built, readCache.pass));
         }
         return built;
     }
