@@ -6,6 +6,7 @@ import me.almana.logisticsnetworks.component.ComponentCodecs;
 import me.almana.logisticsnetworks.data.ChannelData;
 import me.almana.logisticsnetworks.data.INodeTracker;
 import me.almana.logisticsnetworks.data.IoSide;
+import me.almana.logisticsnetworks.data.LogisticsNetwork;
 import me.almana.logisticsnetworks.data.NetworkRegistry;
 import me.almana.logisticsnetworks.data.NodeRouteChannels;
 import me.almana.logisticsnetworks.data.SlotStack;
@@ -83,6 +84,7 @@ public class LogisticsNodeEntity extends Entity {
     private final float[] backoffTicks = new float[CHANNEL_COUNT * ChannelData.LANES];
 
     private int signal = -1;
+    private boolean mounted;
 
     public LogisticsNodeEntity(EntityType<LogisticsNodeEntity> entityType, Level level) {
         super(entityType, level);
@@ -170,14 +172,15 @@ public class LogisticsNodeEntity extends Entity {
 
     @Override
     public void tick() {
-        if (!this.level().isClientSide() && (this.tickCount <= 1 || this.tickCount % 5 == 0)) {
+        boolean upkeep = this.tickCount <= 1 || this.tickCount % 5 == 0;
+        if (upkeep && !this.level().isClientSide()) {
             refreshRouteChannels();
         }
         if (isMountedOnCreate()) {
             CreateCompat.tickMountedNode(this);
             return;
         }
-        if (this.level().isClientSide()) return;
+        if (!upkeep || this.level().isClientSide()) return;
 
         BlockPos attached = getAttachedPos();
         if (!attached.equals(BlockPos.ZERO)) {
@@ -317,7 +320,15 @@ public class LogisticsNodeEntity extends Entity {
     }
 
     public boolean isMountedOnCreate() {
-        return entityData.get(CREATE_CONTRAPTION_ID).isPresent();
+        return mounted;
+    }
+
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (CREATE_CONTRAPTION_ID.equals(key)) {
+            mounted = entityData.get(CREATE_CONTRAPTION_ID).isPresent();
+        }
     }
 
     @Nullable
@@ -542,8 +553,24 @@ public class LogisticsNodeEntity extends Entity {
     }
 
     @Override
+    public void onAddedToLevel() {
+        super.onAddedToLevel();
+        forgetPreparedNodes();
+    }
+
+    @Override
     public void onRemovedFromLevel() {
         super.onRemovedFromLevel();
         forgetSignal();
+        forgetPreparedNodes();
+    }
+
+    private void forgetPreparedNodes() {
+        if (level() instanceof ServerLevel serverLevel && getNetworkId() != null) {
+            LogisticsNetwork network = NetworkRegistry.get(serverLevel).getNetwork(getNetworkId());
+            if (network != null) {
+                network.setPreparedNodes(null);
+            }
+        }
     }
 }

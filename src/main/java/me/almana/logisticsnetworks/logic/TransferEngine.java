@@ -85,7 +85,42 @@ public class TransferEngine {
             List<LogisticsNodeEntity> sortedNodes,
             NetworkImports imports,
             Map<UUID, Boolean> dimensionalCache,
-            Map<UUID, Integer> tierCache) {
+            Map<UUID, Integer> tierCache,
+            List<LogisticsNodeEntity> exporters,
+            int[] exporterTiers) {
+    }
+
+    // Dropped on cache dirty, node tracking
+    public static final class PreparedNodes {
+        private final List<LogisticsNodeEntity> sorted;
+        private final Map<UUID, LogisticsNodeEntity> byId;
+        private final List<LogisticsNodeEntity> exporters;
+        private final int[] exporterTiers;
+        private final LogisticsNodeEntity[][][] importers =
+                new LogisticsNodeEntity[ChannelType.values().length][LogisticsNodeEntity.CHANNEL_COUNT][];
+
+        private PreparedNodes(List<LogisticsNodeEntity> sorted, Map<UUID, LogisticsNodeEntity> byId,
+                Map<UUID, Integer> tierCache) {
+            this.sorted = sorted;
+            this.byId = byId;
+            this.exporters = sorted.stream().filter(TransferEngine::isExporter).toList();
+            this.exporterTiers = exporters.stream().mapToInt(node -> tierCache.getOrDefault(node.getUUID(), 0))
+                    .toArray();
+        }
+
+        LogisticsNodeEntity[] importers(ChannelType type, int channel, List<NodeRef> refs) {
+            LogisticsNodeEntity[][] row = importers[type.ordinal()];
+            if (row[channel] == null) {
+                List<LogisticsNodeEntity> nodes = new ArrayList<>(refs.size());
+                for (NodeRef ref : refs) {
+                    LogisticsNodeEntity node = byId.get(ref.nodeId());
+                    if (node != null)
+                        nodes.add(node);
+                }
+                row[channel] = nodes.toArray(LogisticsNodeEntity[]::new);
+            }
+            return row[channel];
+        }
     }
 
     @FunctionalInterface
@@ -117,9 +152,10 @@ public class TransferEngine {
 
         try (var operation = capCache.storageOperation()) {
             long minWakeDelta = Long.MAX_VALUE;
-            for (LogisticsNodeEntity sourceNode : context.sortedNodes()) {
-                long delta = processNode(sourceNode, context.imports(),
-                        context.dimensionalCache(), context.tierCache(),
+            List<LogisticsNodeEntity> nodes = context.exporters();
+            for (int i = 0; i < nodes.size(); i++) {
+                long delta = processNode(nodes.get(i), context.imports(),
+                        context.dimensionalCache(), context.exporterTiers()[i],
                         telemetryActive, capCache, includeItemTransfers);
                 if (delta < minWakeDelta) {
                     minWakeDelta = delta;
@@ -138,11 +174,28 @@ public class TransferEngine {
             network.clearCacheDirty();
         }
 
-        List<UUID> sortedUuids = network.getSortedUuids();
-        if (sortedUuids.isEmpty()) {
+        PreparedNodes prepared = network.getPreparedNodes();
+        if (prepared == null) {
+            prepared = resolveNodes(network, server);
+            network.setPreparedNodes(prepared);
+        }
+        List<LogisticsNodeEntity> sortedNodes = prepared.sorted;
+        if (prepared.exporters.isEmpty()) {
             return null;
         }
 
+        Map<UUID, Boolean> dimensionalCache = network.getDimensionalCache();
+        List<ServerRackLinks.Link> links = registry.getRackLinks().linksFor(network.getId());
+        if (!links.isEmpty()) {
+            dimensionalCache = new HashMap<>(dimensionalCache);
+        }
+        NetworkImports imports = new NetworkImports(network, prepared, links, registry, server, dimensionalCache);
+        return new NetworkContext(sortedNodes, imports, dimensionalCache, network.getTierCache(),
+                prepared.exporters, prepared.exporterTiers);
+    }
+
+    private static PreparedNodes resolveNodes(LogisticsNetwork network, MinecraftServer server) {
+        List<UUID> sortedUuids = network.getSortedUuids();
         List<LogisticsNodeEntity> sortedNodes = new ArrayList<>(sortedUuids.size());
         Map<UUID, LogisticsNodeEntity> nodeCache = new HashMap<>(sortedUuids.size());
         for (UUID nodeId : sortedUuids) {
@@ -154,38 +207,22 @@ public class TransferEngine {
                 LOGGER.debug("Node {} missing from world, skipping.", nodeId);
             }
         }
-        if (sortedNodes.isEmpty() || !hasExporter(sortedNodes)) {
-            return null;
-        }
-
-        Map<UUID, Boolean> dimensionalCache = network.getDimensionalCache();
-        List<ServerRackLinks.Link> links = registry.getRackLinks().linksFor(network.getId());
-        if (!links.isEmpty()) {
-            dimensionalCache = new HashMap<>(dimensionalCache);
-        }
-        NetworkImports imports = new NetworkImports(network, nodeCache, links, registry, server, dimensionalCache);
-        return new NetworkContext(sortedNodes, imports, dimensionalCache, network.getTierCache());
+        return new PreparedNodes(sortedNodes, nodeCache, network.getTierCache());
     }
 
-    private static boolean hasExporter(List<LogisticsNodeEntity> nodes) {
-        for (LogisticsNodeEntity node : nodes) {
-            for (int i = 0; i < LogisticsNodeEntity.CHANNEL_COUNT; i++) {
-                ChannelData channel = node.getChannel(i);
-                if (channel != null && channel.isEnabled() && channel.getMode() == ChannelMode.EXPORT) {
-                    return true;
-                }
+    private static boolean isExporter(LogisticsNodeEntity node) {
+        for (int i = 0; i < LogisticsNodeEntity.CHANNEL_COUNT; i++) {
+            ChannelData channel = node.getChannel(i);
+            if (channel != null && channel.isEnabled() && channel.getMode() == ChannelMode.EXPORT) {
+                return true;
             }
         }
         return false;
     }
 
-    static List<ImportTarget> resolveImports(List<NodeRef> refs, int channel,
-            Map<UUID, LogisticsNodeEntity> nodeCache) {
-        List<ImportTarget> targets = new ArrayList<>(refs.size());
-        for (NodeRef ref : refs) {
-            LogisticsNodeEntity node = nodeCache.get(ref.nodeId());
-            if (node == null)
-                continue;
+    static List<ImportTarget> resolveImports(LogisticsNodeEntity[] nodes, int channel) {
+        List<ImportTarget> targets = new ArrayList<>(nodes.length);
+        for (LogisticsNodeEntity node : nodes) {
             ChannelData cd = node.getChannel(channel);
             if (cd == null)
                 continue;
@@ -199,15 +236,14 @@ public class TransferEngine {
     }
 
     private static long processNode(LogisticsNodeEntity sourceNode, NetworkImports imports,
-            Map<UUID, Boolean> dimensionalCache, Map<UUID, Integer> tierCache, boolean telemetryActive,
+            Map<UUID, Boolean> dimensionalCache, int sourceTier, boolean telemetryActive,
             TransferCapabilityCache capCache, boolean includeItemTransfers) {
 
         if (!sourceNode.isValidNode())
             return Long.MAX_VALUE;
 
         ServerLevel sourceLevel = (ServerLevel) sourceNode.level();
-        long gameTime = sourceLevel.getGameTime();
-        int sourceTier = tierCache.getOrDefault(sourceNode.getUUID(), 0);
+        long gameTime = -1;
         long minWakeDelta = Long.MAX_VALUE;
 
         for (int i = 0; i < LogisticsNodeEntity.CHANNEL_COUNT; i++) {
@@ -218,6 +254,8 @@ public class TransferEngine {
                 continue;
             if (!canRunChannel(sourceNode, channel) || !CreateCompat.isResolved(sourceNode))
                 continue;
+            if (gameTime < 0)
+                gameTime = sourceLevel.getGameTime();
 
             int types = NodeUpgradeData.effectiveTypes(sourceNode, channel);
             boolean cards = RecipeCardItem.anyIn(channel.getFilterItems());
@@ -989,6 +1027,8 @@ public class TransferEngine {
             return false;
         if (sourcePos.equals(targetPos))
             return true;
+        if (sourcePos.distManhattan(targetPos) != 1)
+            return false;
 
         BlockState sourceState = sourceLevel.getBlockState(sourcePos);
         BlockState targetState = targetLevel.getBlockState(targetPos);

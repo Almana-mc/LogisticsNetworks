@@ -16,7 +16,7 @@ import java.util.UUID;
 // Import targets resolved on demand
 public final class NetworkImports {
     private final List<NodeRef>[][] refs;
-    private final Map<UUID, LogisticsNodeEntity> nodes;
+    private final TransferEngine.PreparedNodes nodes;
     private final List<ServerRackLinks.Link> links;
     private final NetworkRegistry registry;
     private final MinecraftServer server;
@@ -25,7 +25,7 @@ public final class NetworkImports {
     private final List<ImportTarget>[][] resolved =
             new List[ChannelType.values().length][LogisticsNodeEntity.CHANNEL_COUNT];
 
-    NetworkImports(LogisticsNetwork network, Map<UUID, LogisticsNodeEntity> nodes,
+    NetworkImports(LogisticsNetwork network, TransferEngine.PreparedNodes nodes,
             List<ServerRackLinks.Link> links, NetworkRegistry registry, MinecraftServer server,
             Map<UUID, Boolean> dimensionalCache) {
         this.refs = refs(network);
@@ -41,7 +41,7 @@ public final class NetworkImports {
         if (row[channel] == null) {
             List<NodeRef> local = refs[type.ordinal()][channel];
             List<ImportTarget> targets = local.isEmpty() ? List.of()
-                    : TransferEngine.resolveImports(local, channel, nodes);
+                    : TransferEngine.resolveImports(nodes.importers(type, channel, local), channel);
             row[channel] = links.isEmpty() ? targets
                     : BridgedImports.extend(targets, type, channel, links, registry, server, dimensionalCache);
         }

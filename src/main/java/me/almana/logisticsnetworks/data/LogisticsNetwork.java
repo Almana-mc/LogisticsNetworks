@@ -6,6 +6,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import me.almana.logisticsnetworks.component.ComponentCodecs;
 import me.almana.logisticsnetworks.data.graph.GraphPosition;
 import me.almana.logisticsnetworks.entity.LogisticsNodeEntity;
+import me.almana.logisticsnetworks.logic.TransferEngine;
 import me.almana.logisticsnetworks.upgrade.NodeUpgradeData;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.resources.ResourceKey;
@@ -113,6 +114,7 @@ public class LogisticsNetwork {
 
     private boolean cacheDirty = true;
     private long generation;
+    private TransferEngine.PreparedNodes preparedNodes;
 
     public LogisticsNetwork(UUID id) {
         this(id, "Network-" + id.toString().substring(0, 6));
@@ -370,6 +372,15 @@ public class LogisticsNetwork {
     public void markCacheDirty() {
         this.cacheDirty = true;
         this.generation++;
+        this.preparedNodes = null;
+    }
+
+    public TransferEngine.PreparedNodes getPreparedNodes() {
+        return preparedNodes;
+    }
+
+    public void setPreparedNodes(TransferEngine.PreparedNodes preparedNodes) {
+        this.preparedNodes = preparedNodes;
     }
 
     public boolean isCacheDirty() {
