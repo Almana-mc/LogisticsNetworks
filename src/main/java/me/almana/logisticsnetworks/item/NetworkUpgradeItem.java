@@ -18,5 +18,7 @@ public class NetworkUpgradeItem extends Item {
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("tooltip.logisticsnetworks.upgrade.network")
                 .withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("tooltip.logisticsnetworks.upgrade.network.warning")
+                .withStyle(ChatFormatting.RED));
     }
 }
