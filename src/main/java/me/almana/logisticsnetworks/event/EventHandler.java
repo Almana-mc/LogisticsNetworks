@@ -172,7 +172,8 @@ public class EventHandler {
 
     @SubscribeEvent
     public static void onBlockBreak(BlockEvent.BreakEvent event) {
-        if (BuildingGadgetsCompat.isCutProbe() || event.getLevel().isClientSide()
+        // Fake players post probe events
+        if (BuildingGadgetsCompat.isCutProbe() || event.getPlayer().isFakePlayer() || event.getLevel().isClientSide()
                 || !(event.getLevel() instanceof ServerLevel serverLevel))
             return;
 
@@ -191,16 +192,9 @@ public class EventHandler {
                 var player = event.getPlayer();
 
                 if (Config.dropNodeItem) {
-                    if (!player.isFakePlayer()) {
-                        ItemStackUtils.give(player, Registration.LOGISTICS_NODE_ITEM.get().getDefaultInstance());
-                    } else {
-                        node.spawnAtLocation(Registration.LOGISTICS_NODE_ITEM.get());
-                    }
+                    ItemStackUtils.give(player, Registration.LOGISTICS_NODE_ITEM.get().getDefaultInstance());
                 }
-
-                if (!player.isFakePlayer()) {
-                    node.dropUpgrades(player);
-                }
+                node.dropUpgrades(player);
                 node.discard();
             }
         }
