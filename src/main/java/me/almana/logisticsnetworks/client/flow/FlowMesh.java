@@ -150,7 +150,8 @@ final class FlowMesh {
     }
 
     private static double normalize(double coordinate) {
-        return Math.rint(coordinate * POINT_PRECISION) / POINT_PRECISION;
+        // collapse -0.0 to 0.0
+        return Math.rint(coordinate * POINT_PRECISION) / POINT_PRECISION + 0.0;
     }
 
     record Edge(Vec3 start, Vec3 end) {
