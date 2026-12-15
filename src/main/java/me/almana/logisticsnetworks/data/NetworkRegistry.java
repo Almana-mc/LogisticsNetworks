@@ -214,6 +214,11 @@ public class NetworkRegistry extends SavedData {
         return networks.contains(network);
     }
 
+    public void toggleFavorite(UUID player, UUID network) {
+        Set<UUID> networks = favoriteNetworks.computeIfAbsent(player, n -> new LinkedHashSet<>());
+        if (!networks.remove(network)) networks.add(network);
+    }
+
     @Override
     public CompoundTag save(CompoundTag compoundTag, HolderLookup.Provider provider) {
         ListTag list = new ListTag();
