@@ -30,6 +30,7 @@ public class NetworkRegistry extends SavedData {
     private static final String DATA_NAME = "logistics_networks";
     private static final String KEY_NETWORKS = "networks";
     private static final String LEGACY_KEY_NETWORKS = "Networks";
+    private static final String KEY_FAVORITES = "favorites";
 
     // Limits & Warnings for beta
     private static final int WARNING_NODE_COUNT = 200;
@@ -39,6 +40,7 @@ public class NetworkRegistry extends SavedData {
     private final TransferCapabilityCache capabilityCache = new TransferCapabilityCache();
     private final NetworkDispatcher dispatcher = new NetworkDispatcher();
     private final ServerRackLinks rackLinks = new ServerRackLinks();
+    private final Map<UUID, Set<UUID>> favoriteNetworks = new HashMap<>();
 
     public NetworkRegistry() {
     }
@@ -200,6 +202,16 @@ public class NetworkRegistry extends SavedData {
             }
             setDirty();
         }
+    }
+
+    public boolean isFavorite(UUID player, UUID network){
+        if(player == null || network == null) return false;
+
+        Set<UUID> networks = favoriteNetworks.get(player);
+
+        if(networks == null) return false;
+
+        return networks.contains(network);
     }
 
     @Override
