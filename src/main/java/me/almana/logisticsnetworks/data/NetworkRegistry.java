@@ -217,6 +217,7 @@ public class NetworkRegistry extends SavedData {
     public void toggleFavorite(UUID player, UUID network) {
         Set<UUID> networks = favoriteNetworks.computeIfAbsent(player, n -> new LinkedHashSet<>());
         if (!networks.remove(network)) networks.add(network);
+        setDirty();
     }
 
     @Override
