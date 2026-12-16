@@ -1,87 +1,7 @@
 package me.almana.logisticsnetworks;
 
-import me.almana.logisticsnetworks.network.GraphPayloadHandler;
-import me.almana.logisticsnetworks.network.SetRecipeCardPayload;
-import me.almana.logisticsnetworks.network.ConfirmGraphLabelsPayload;
-import me.almana.logisticsnetworks.network.GraphLabelPreviewPayload;
-import me.almana.logisticsnetworks.network.PreviewGraphLabelsPayload;
-import me.almana.logisticsnetworks.network.RequestOpenGraphPayload;
-import me.almana.logisticsnetworks.network.RequestNetworkGraphPayload;
-import me.almana.logisticsnetworks.network.MoveGraphVertexPayload;
-import me.almana.logisticsnetworks.network.MoveGraphVerticesPayload;
-import me.almana.logisticsnetworks.network.SetNodeLabelsPayload;
-import me.almana.logisticsnetworks.network.SetWrenchModePayload;
-import me.almana.logisticsnetworks.network.ResetGraphLayoutPayload;
-import me.almana.logisticsnetworks.network.ReturnToComputerPayload;
-import me.almana.logisticsnetworks.network.SyncNetworkGraphPayload;
-
-import me.almana.logisticsnetworks.network.AssignNetworkPayload;
-import me.almana.logisticsnetworks.network.ClientPayloadHandler;
-import me.almana.logisticsnetworks.network.CopyPasteConnectedPayload;
-import me.almana.logisticsnetworks.network.CycleWrenchModePayload;
-import me.almana.logisticsnetworks.network.DeleteNetworkLabelPayload;
-import me.almana.logisticsnetworks.network.DeleteNetworkPayload;
-import me.almana.logisticsnetworks.network.ModifyFilterModPayload;
-import me.almana.logisticsnetworks.network.MassSelectConnectedPayload;
-import me.almana.logisticsnetworks.network.SelectNodeChannelPayload;
-import me.almana.logisticsnetworks.network.ServerPayloadHandler;
-import me.almana.logisticsnetworks.network.SetChannelFilterItemPayload;
-import me.almana.logisticsnetworks.network.AddNodeFilterItemPayload;
-import me.almana.logisticsnetworks.network.SetDefaultNodeVisibilityPayload;
-import me.almana.logisticsnetworks.network.SetFilterEntryAmountPayload;
-import me.almana.logisticsnetworks.network.SetFilterEntryDurabilityPayload;
-import me.almana.logisticsnetworks.network.SetFilterEntryEnchantedPayload;
-import me.almana.logisticsnetworks.network.SetFilterEntryNbtPayload;
-import me.almana.logisticsnetworks.network.SetFilterEntrySidePayload;
-import me.almana.logisticsnetworks.network.SetFilterEntrySlotMappingPayload;
-import me.almana.logisticsnetworks.network.SetFilterEntryTagPayload;
-import me.almana.logisticsnetworks.network.SetChannelNamePayload;
-import me.almana.logisticsnetworks.network.OpenNodeMenuPayload;
-import me.almana.logisticsnetworks.network.OpenNodeFilterPayload;
-import me.almana.logisticsnetworks.network.SetFilterFluidEntryPayload;
-import me.almana.logisticsnetworks.network.SetFilterItemEntryPayload;
-import me.almana.logisticsnetworks.network.SetFilterChemicalEntryPayload;
-import me.almana.logisticsnetworks.network.ApplyPatternPayload;
-import me.almana.logisticsnetworks.network.InstallStorageUpgradePayload;
-import me.almana.logisticsnetworks.network.RenameNetworkPayload;
-import me.almana.logisticsnetworks.network.SetNetworkColorPayload;
-import me.almana.logisticsnetworks.network.SetWrenchColorsPayload;
-import me.almana.logisticsnetworks.network.SetWrenchFlowPayload;
-import me.almana.logisticsnetworks.network.RequestChannelListPayload;
-import me.almana.logisticsnetworks.network.RequestStorageUpgradeCatalogPayload;
-import me.almana.logisticsnetworks.network.RequestNetworkLabelsPayload;
-import me.almana.logisticsnetworks.network.RequestNetworkNodesPayload;
-import me.almana.logisticsnetworks.network.RequestOpenNodeSettingsPayload;
-import me.almana.logisticsnetworks.network.RequestNetworkExportPayload;
-import me.almana.logisticsnetworks.network.SetComputerWrenchClipboardPayload;
-import me.almana.logisticsnetworks.network.SetNetworkNodesVisibilityPayload;
-import me.almana.logisticsnetworks.network.SetNodeLabelPayload;
-import me.almana.logisticsnetworks.network.OpenFilterInSlotPayload;
-import me.almana.logisticsnetworks.network.SetNameFilterPayload;
-import me.almana.logisticsnetworks.network.ScanAttachedStoragePayload;
-import me.almana.logisticsnetworks.network.SubscribeTelemetryPayload;
-import me.almana.logisticsnetworks.network.SyncNetworkListPayload;
-import me.almana.logisticsnetworks.network.SyncChannelDataPayload;
-import me.almana.logisticsnetworks.network.SyncChannelListPayload;
-import me.almana.logisticsnetworks.network.SyncServerRackPayload;
-import me.almana.logisticsnetworks.network.SyncNetworkExportPayload;
-import me.almana.logisticsnetworks.network.SyncMassPlacementChoicesPayload;
-import me.almana.logisticsnetworks.network.SyncMassPlacementRequirementsPayload;
-import me.almana.logisticsnetworks.network.SyncStorageUpgradeCatalogPayload;
-import me.almana.logisticsnetworks.network.SyncQueuedNodePlacementPayload;
-import me.almana.logisticsnetworks.network.SyncTelemetryPayload;
-import me.almana.logisticsnetworks.network.SyncFilterScanResultPayload;
-import me.almana.logisticsnetworks.network.SyncNetworkLabelsPayload;
-import me.almana.logisticsnetworks.network.SyncNetworkNodesPayload;
-import me.almana.logisticsnetworks.network.SyncModifierKeysPayload;
-import me.almana.logisticsnetworks.network.ToggleNodeVisibilityPayload;
-import me.almana.logisticsnetworks.network.ToggleComputerPinnedNetworkPayload;
-import me.almana.logisticsnetworks.network.ToggleNetworkLabelHighlightPayload;
-import me.almana.logisticsnetworks.network.ToggleNetworkNodeHighlightPayload;
-import me.almana.logisticsnetworks.network.ToggleWornWrenchPayload;
-import me.almana.logisticsnetworks.network.UpdateChannelPayload;
-import me.almana.logisticsnetworks.network.UseWornWrenchPayload;
-import me.almana.logisticsnetworks.network.UpdateServerRackPayload;
+import me.almana.logisticsnetworks.network.*;
+import me.almana.logisticsnetworks.network.ToggleNetworkFavoritePayload;
 import me.almana.logisticsnetworks.client.ConfigScreenRegistrar;
 import me.almana.logisticsnetworks.integration.computercraft.ComputerPeripheral;
 import me.almana.logisticsnetworks.integration.storage.LinkedStorage;
@@ -165,7 +85,7 @@ public class LogisticsNetworks {
         }
 
         private void registerPayloads(final RegisterPayloadHandlersEvent event) {
-                final var registrar = event.registrar(MOD_ID).versioned("23");
+                final var registrar = event.registrar(MOD_ID).versioned("24");
 
                 // Client -> Server
                 registrar.playToServer(UpdateChannelPayload.TYPE, UpdateChannelPayload.STREAM_CODEC,
@@ -285,6 +205,9 @@ public class LogisticsNetworks {
                 registrar.playToServer(ToggleComputerPinnedNetworkPayload.TYPE,
                                 ToggleComputerPinnedNetworkPayload.STREAM_CODEC,
                                 ServerPayloadHandler::handleToggleComputerPinnedNetwork);
+                registrar.playToServer(ToggleNetworkFavoritePayload.TYPE,
+                                ToggleNetworkFavoritePayload.STREAM_CODEC,
+                                ServerPayloadHandler::handleToggleNetworkFavorite);
                 registrar.playToServer(UpdateServerRackPayload.TYPE, UpdateServerRackPayload.STREAM_CODEC,
                                 ServerPayloadHandler::handleUpdateServerRack);
                 registrar.playToServer(RequestNetworkExportPayload.TYPE,
