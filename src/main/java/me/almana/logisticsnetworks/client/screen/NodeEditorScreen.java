@@ -36,6 +36,7 @@ import me.almana.logisticsnetworks.network.SyncNetworkListPayload;
 import me.almana.logisticsnetworks.network.SyncStorageUpgradeCatalogPayload;
 import me.almana.logisticsnetworks.network.ToggleNodeVisibilityPayload;
 import me.almana.logisticsnetworks.network.UpdateChannelPayload;
+import me.almana.logisticsnetworks.network.ToggleNetworkFavoritePayload;
 import me.almana.logisticsnetworks.client.ClientControls;
 import me.almana.logisticsnetworks.client.theme.Theme;
 import me.almana.logisticsnetworks.client.theme.ThemePaint;
@@ -567,6 +568,13 @@ public class NodeEditorScreen<T extends NodeMenu> extends AbstractContainerScree
         return new int[] { x, y, w, h };
     }
 
+    private int[] starButtonBounds(int editBtnX, int rowY) {
+        int w = font.width("★") + 4;
+        int h = 17;
+        int x = editBtnX - 2 - w;
+        return new int[] { x, rowY, w, h };
+    }
+
     private void drawSortButton(GuiGraphics g, int mx, int my) {
         int[] b = sortButtonBounds();
         boolean hovered = mx >= b[0] && mx <= b[0] + b[2] && my >= b[1] && my <= b[1] + b[3];
@@ -588,8 +596,10 @@ public class NodeEditorScreen<T extends NodeMenu> extends AbstractContainerScree
             int x, int y, int w, int mx, int my) {
         int editBtnW = font.width(tr("gui.logisticsnetworks.node.edit")) + 14;
         int editBtnX = x + w - editBtnW;
+        int[] stb = starButtonBounds(editBtnX, y);
         boolean hoveredEdit = mx >= editBtnX && mx <= editBtnX + editBtnW && my >= y && my <= y + 17;
-        boolean hoveredRow = mx >= x && mx <= x + w && my >= y && my <= y + 17 && !hoveredEdit;
+        boolean hoveredStar = mx >= stb[0] && mx <= stb[0] + stb[2] && my >= stb[1] && my <= stb[1] + stb[3];
+        boolean hoveredRow = mx >= x && mx <= x + w && my >= y && my <= y + 17 && !hoveredEdit && !hoveredStar;
         int hoverFg = (cBorderStrong() == cText()) ? theme().bg() : cText();
 
         g.fill(x, y, x + w, y + 17, hoveredRow ? cBorderStrong() : cPanel());
@@ -599,8 +609,12 @@ public class NodeEditorScreen<T extends NodeMenu> extends AbstractContainerScree
         g.drawString(font, name, x + 17, y + 4, hoveredRow ? hoverFg : cMuted(), false);
 
         String info = tr("gui.logisticsnetworks.node.network_nodes", entry.nodeCount());
-        int infoX = editBtnX - font.width(info) - 6;
+        int infoX = stb[0] - font.width(info) - 2;
         g.drawString(font, info, infoX, y + 4, hoveredRow ? hoverFg : cSubtle(), false);
+
+        String star = entry.pinned() ? "★" : "☆";
+        int starColor = entry.pinned() ? 0xFFFFD700 : (hoveredStar ? cText() : cSubtle());
+        g.drawString(font, star, stb[0] + (stb[2] - font.width(star)) / 2, y+4, starColor, false);
 
         g.fill(editBtnX, y, editBtnX + editBtnW, y + 17, hoveredEdit ? cBorderStrong() : cPanel());
         g.renderOutline(editBtnX, y, editBtnW, 17, hoveredEdit ? cAccent() : cBorder());
@@ -1403,13 +1417,17 @@ public class NodeEditorScreen<T extends NodeMenu> extends AbstractContainerScree
             SyncNetworkListPayload.NetworkEntry entry = row.entry();
             int editBtnW = font.width(tr("gui.logisticsnetworks.node.edit")) + 14;
             int editBtnX = leftPos + 14 + entryW - editBtnW;
-
+            int[] stb = starButtonBounds(editBtnX, y);
             if (isHoveringAbs(editBtnX, y, editBtnW, 17, mx, my)) {
                 ClickSound.play();
                 openNetworkEditor(entry);
                 return true;
             }
-
+            if (isHoveringAbs(stb[0], stb[1], stb[2], stb[3], mx, my)) {
+                ClickSound.play();
+                PacketDistributor.sendToServer(new ToggleNetworkFavoritePayload(entry.id()));
+                return true;
+            }
             if (isHoveringAbs(leftPos + 14, y, entryW, 17, mx, my)) {
                 ClickSound.play();
                 sendNetworkAssign(Optional.of(entry.id()), "");
@@ -2177,7 +2195,19 @@ public class NodeEditorScreen<T extends NodeMenu> extends AbstractContainerScree
 
     private List<NetworkGroups.Row> getNetworkRows() {
         boolean searching = networkNameField != null && !networkNameField.getValue().isBlank();
-        return NetworkGroups.rows(getFilteredNetworks(), searching);
+        List<NetworkGroups.Row> rows = new ArrayList<>();
+        List<SyncNetworkListPayload.NetworkEntry> rest = new ArrayList<>();
+
+        for (SyncNetworkListPayload.NetworkEntry entry :
+        getFilteredNetworks()) {
+            if (entry.pinned()) {
+                rows.add(new NetworkGroups.Row(entry, entry.name(), 0, true));
+            } else {
+                rest.add(entry);
+            }
+        }
+        rows.addAll(NetworkGroups.rows(rest, searching));
+        return rows;
     }
 
     private String tr(String key, Object... args) {

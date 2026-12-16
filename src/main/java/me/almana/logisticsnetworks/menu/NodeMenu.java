@@ -233,7 +233,7 @@ public class NodeMenu extends AbstractContainerMenu {
                     net.getId(),
                     net.getName(),
                     net.getNodeUuids().size(),
-                    false,
+                    registry.isFavorite(player.getUUID(), net.getId()),
                     NodeAccessPolicy.canDelete(net.getOwnerUuid(), player),
                     net.getColor(),
                     net.getCreatedAt()));

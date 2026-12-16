@@ -82,6 +82,7 @@ import me.almana.logisticsnetworks.network.ToggleWornWrenchPayload;
 import me.almana.logisticsnetworks.network.UpdateChannelPayload;
 import me.almana.logisticsnetworks.network.UseWornWrenchPayload;
 import me.almana.logisticsnetworks.network.UpdateServerRackPayload;
+import me.almana.logisticsnetworks.network.ToggleNetworkFavoritePayload;
 import me.almana.logisticsnetworks.client.ConfigScreenRegistrar;
 import me.almana.logisticsnetworks.integration.computercraft.ComputerPeripheral;
 import me.almana.logisticsnetworks.integration.storage.LinkedStorage;
@@ -165,7 +166,7 @@ public class LogisticsNetworks {
         }
 
         private void registerPayloads(final RegisterPayloadHandlersEvent event) {
-                final var registrar = event.registrar(MOD_ID).versioned("23");
+                final var registrar = event.registrar(MOD_ID).versioned("24");
 
                 // Client -> Server
                 registrar.playToServer(UpdateChannelPayload.TYPE, UpdateChannelPayload.STREAM_CODEC,
@@ -285,6 +286,9 @@ public class LogisticsNetworks {
                 registrar.playToServer(ToggleComputerPinnedNetworkPayload.TYPE,
                                 ToggleComputerPinnedNetworkPayload.STREAM_CODEC,
                                 ServerPayloadHandler::handleToggleComputerPinnedNetwork);
+                registrar.playToServer(ToggleNetworkFavoritePayload.TYPE,
+                                ToggleNetworkFavoritePayload.STREAM_CODEC,
+                                ServerPayloadHandler::handleToggleNetworkFavorite);
                 registrar.playToServer(UpdateServerRackPayload.TYPE, UpdateServerRackPayload.STREAM_CODEC,
                                 ServerPayloadHandler::handleUpdateServerRack);
                 registrar.playToServer(RequestNetworkExportPayload.TYPE,
