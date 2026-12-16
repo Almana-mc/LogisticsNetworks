@@ -258,6 +258,15 @@ public class NetworkRegistry extends SavedData {
             registry.networks.keySet().forEach(registry.dispatcher::markDirty);
             if (Config.debugMode) LOGGER.info("Loaded {} networks.", registry.networks.size());
         }
+
+        CompoundTag favoritesTag = compoundTag.getCompound(KEY_FAVORITES);
+        for (String playerKey : favoritesTag.getAllKeys()){
+            Set<UUID> favorites = new LinkedHashSet<>();
+            for (Tag idTag : favoritesTag.getList(playerKey, Tag.TAG_INT_ARRAY)) {
+                favorites.add(NbtUtils.loadUUID(idTag));
+            }
+            registry.favoriteNetworks.put(UUID.fromString(playerKey), favorites);
+        }
         // Persist legacy-format random colours
         if (compoundTag.contains(LEGACY_KEY_NETWORKS)) {
             registry.setDirty();
