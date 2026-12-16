@@ -11,6 +11,7 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -109,6 +110,10 @@ public class NetworkRegistry extends SavedData {
     public void deleteNetwork(UUID id) {
         boolean removed = networks.remove(id) != null;
         dispatcher.delete(id);
+        favoriteNetworks.values().removeIf(favorites -> {
+            favorites.remove(id);
+            return favorites.isEmpty();
+        });
         if (removed) {
             setDirty();
         }
@@ -207,16 +212,16 @@ public class NetworkRegistry extends SavedData {
     public boolean isFavorite(UUID player, UUID network){
         if(player == null || network == null) return false;
 
-        Set<UUID> networks = favoriteNetworks.get(player);
+        Set<UUID> favorites = favoriteNetworks.get(player);
 
-        if(networks == null) return false;
+        if(favorites == null) return false;
 
-        return networks.contains(network);
+        return favorites.contains(network);
     }
 
     public void toggleFavorite(UUID player, UUID network) {
-        Set<UUID> networks = favoriteNetworks.computeIfAbsent(player, n -> new LinkedHashSet<>());
-        if (!networks.remove(network)) networks.add(network);
+        Set<UUID> favorites = favoriteNetworks.computeIfAbsent(player, n -> new LinkedHashSet<>());
+        if (!favorites.remove(network)) favorites.add(network);
         setDirty();
     }
 
@@ -228,6 +233,16 @@ public class NetworkRegistry extends SavedData {
         }
         undecodableNetworks.forEach(tag -> list.add(tag.copy()));
         compoundTag.put(KEY_NETWORKS, list);
+
+        CompoundTag favoritesTag = new CompoundTag();
+        for(Map.Entry<UUID, Set<UUID>> entry : favoriteNetworks.entrySet()){
+            ListTag ids = new ListTag();
+            for (UUID networkId : entry.getValue()){
+                ids.add(NbtUtils.createUUID(networkId));
+            }
+            favoritesTag.put(entry.getKey().toString(), ids);
+        }
+        compoundTag.put(KEY_FAVORITES, favoritesTag);
         return compoundTag;
     }
 
