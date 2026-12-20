@@ -17,12 +17,14 @@ The filter reads the pattern once. If you re-encode the pattern later, click it 
 
 ## Input settings
 
-Hold **Modifier Key 2** (Ctrl by default) and click the cell to see the pattern's inputs. Press **#** on an item input to switch between the exact item and its tags. Press the **pencil** next to an input to open the same advanced entry page normal filter entries use. The pencil turns green when a setting differs from the default. Press the back button or Esc to return.
+Hold **Modifier Key 2** (Ctrl by default) and click the cell to see the pattern's inputs. Press **#** on an item input to switch between the exact item and its tags. Press the **pencil** next to an input to open the same advanced entry page normal filter entries use. The pencil turns green when Side, NBT or Slots differ from the default. Batch changes don't count. Press the back button or Esc to return.
 
 - **Batch**: how much of this input goes into one set. It starts at the pattern's amount; fluids and chemicals are in mB.
 - **Side**: which face of the receiving block the input goes in through. This works for items, fluids and chemicals. **Same as node** uses the face the node sits on. A vanilla Furnace takes raw iron on **Up** and coal on **North**, all from one node.
 - **NBT** (items only): **Strict** (the default) only sends items with exactly this NBT. Turn Strict off to send any item of this type, or press **Edit** to add NBT rules or raw SNBT, just like a filter entry.
 - **Slots** (items only): the receiver slots it goes into, like `0-2, 5`. Slots start at 0, and `!3` means every slot but 3. The button next to it switches between **Allowed** (fill the listed slots like normal) and **Split** (share the amount evenly over the listed slots, leftovers to the first ones).
+
+A pattern entry keeps up to 12 different inputs (extra inputs are dropped) and up to 4096 of each item.
 
 Close the editor to go back to the filter. Patterns can't be edited from the computer graph or from a filter item held in your hand. A pattern in an import channel's filter does nothing.
 
@@ -47,4 +49,4 @@ A filter can hold patterns and normal entries together. Recipe sets go first, th
 
 ## Recipe Cards
 
-Recipe Cards are no longer used. A channel with an old card in its filter stops sending recipes; put the matching pattern in the filter instead.
+Recipe Cards are no longer used. An old card in a filter sends no recipes, and the channel only moves its loose filter entries. Click the card's cell with an empty hand to remove it, then add the matching pattern.
