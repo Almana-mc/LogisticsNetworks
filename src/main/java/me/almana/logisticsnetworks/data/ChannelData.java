@@ -65,7 +65,7 @@ public class ChannelData {
 
     private boolean enabled;
     private ChannelMode mode = ChannelMode.IMPORT;
-    private int types = ChannelType.ALL;
+    private int types = ChannelType.ITEM.bit();
     private final int[] batches = new int[ChannelType.values().length];
     private int recipeSets;
     private int tickDelay = 20;

@@ -137,7 +137,7 @@ public final class NodeClipboardConfig {
     private static final class ChannelConfig {
         boolean enabled;
         ChannelMode mode;
-        int types = ChannelType.ALL;
+        int types = ChannelType.ITEM.bit();
         final int[] batches = new int[ChannelType.values().length];
         int recipeSets;
         int tickDelay;

@@ -51,7 +51,7 @@ Use Primary Interaction on the channel number buttons at the top of the screen t
 
 **What it is:** the kinds of resource this channel moves: Item, Fluid, Energy, Chemical and Source.
 
-**What it does:** a channel moves every kind that is switched on. A new channel starts with all of them on, so one channel can carry items, fluids and power at the same time. Receivers only accept the kinds they have switched on too.
+**What it does:** a channel moves every kind that is switched on. A new channel starts with only Item on. Switch on more kinds and one channel can carry items, fluids and power at the same time. Receivers only accept the kinds they have switched on too.
 
 **How to change it:** click the Resources row to open its popover. Each line has a checkbox to switch that kind on or off, and (on a Sender) its own Batch amount. **All** and **None** set every kind at once.
 

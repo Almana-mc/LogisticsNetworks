@@ -76,7 +76,7 @@ public record ClipboardSnapshot(
             boolean resourceRoundRobin) {
 
         public static final List<Integer> MAX_BATCHES = List.of(0, 0, 0, 0, 0);
-        public static final ChannelState DEFAULT = new ChannelState(false, ChannelMode.IMPORT, ChannelType.ALL,
+        public static final ChannelState DEFAULT = new ChannelState(false, ChannelMode.IMPORT, ChannelType.ITEM.bit(),
                 MAX_BATCHES, 0, 20, Optional.of(IoSide.UP), RedstoneMode.IGNORED, DistributionMode.PRIORITY,
                 FilterMode.MATCH_ANY, 0, "", false);
         public static final Codec<Optional<IoSide>> DIRECTION = Codec.STRING.xmap(ChannelState::parseDirection,
