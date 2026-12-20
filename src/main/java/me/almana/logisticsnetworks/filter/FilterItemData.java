@@ -12,6 +12,7 @@ import me.almana.logisticsnetworks.component.StackSnapshot;
 import me.almana.logisticsnetworks.data.IoSide;
 import me.almana.logisticsnetworks.integration.mekanism.MekanismCompat;
 import me.almana.logisticsnetworks.item.BaseFilterItem;
+import me.almana.logisticsnetworks.item.RecipeCardItem;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
@@ -175,10 +176,11 @@ public final class FilterItemData {
     }
 
     public static boolean setEntry(ItemStack stack, int slot, ItemStack value) {
-        return edit(stack, slot, entry -> value.isEmpty()
-                ? GeneralFilterEntry.empty(slot)
-                : (RecipeCardData.isRecipe(value) ? GeneralFilterEntry.empty(slot) : entry)
-                        .withItem(StackSnapshot.of(entryCopy(value))));
+        if (value.isEmpty())
+            return edit(stack, slot, entry -> GeneralFilterEntry.empty(slot));
+        ItemStack copy = entryCopy(value);
+        return edit(stack, slot, entry -> (RecipeCardData.isRecipe(copy) ? GeneralFilterEntry.empty(slot) : entry)
+                .withItem(StackSnapshot.of(copy)));
     }
 
     private static ItemStack entryCopy(ItemStack value) {
@@ -273,7 +275,7 @@ public final class FilterItemData {
             return false;
         List<GeneralFilterEntry> entries = config.entries();
         for (int i = 0; i < entries.size(); i++) {
-            if (isRecipeCard(entries.get(i)))
+            if (gatesRecipes(entries.get(i)))
                 return true;
         }
         return false;
@@ -305,6 +307,11 @@ public final class FilterItemData {
 
     private static boolean isRecipeCard(GeneralFilterEntry entry) {
         return RecipeCardData.isRecipe(entry.item());
+    }
+
+    // Dead cards still gate recipes
+    private static boolean gatesRecipes(GeneralFilterEntry entry) {
+        return isRecipeCard(entry) || entry.item() != null && entry.item().item().value() instanceof RecipeCardItem;
     }
 
     public static boolean containsItem(ItemStack filter, ItemStack candidate) {
@@ -1232,7 +1239,7 @@ public final class FilterItemData {
         if (config != null) {
             for (GeneralFilterEntry entry : config.entries()) {
                 int slot = entry.slot();
-                if (slot >= 0 && slot < cap && entriesBySlot[slot] == null && !isRecipeCard(entry)) {
+                if (slot >= 0 && slot < cap && entriesBySlot[slot] == null && !gatesRecipes(entry)) {
                     entriesBySlot[slot] = buildItemFilterSlot(entry, fallback);
                 }
             }
