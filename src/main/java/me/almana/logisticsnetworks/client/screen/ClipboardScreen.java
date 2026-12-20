@@ -28,7 +28,6 @@ import me.almana.logisticsnetworks.network.RequestChannelListPayload;
 import me.almana.logisticsnetworks.network.DeleteNetworkLabelPayload;
 import me.almana.logisticsnetworks.network.RequestNetworkLabelsPayload;
 import me.almana.logisticsnetworks.network.SetComputerWrenchClipboardPayload;
-import me.almana.logisticsnetworks.item.RecipeCardItem;
 import me.almana.logisticsnetworks.network.SyncNetworkListPayload;
 import me.almana.logisticsnetworks.registration.ModTags;
 import me.almana.logisticsnetworks.registration.Registration;
@@ -1091,27 +1090,8 @@ public class ClipboardScreen extends AbstractContainerScreen<ClipboardMenu> impl
             }
 
             @Override
-            public int recipeSets() {
-                return config().getChannelRecipeSets(channel);
-            }
-
-            @Override
-            public void setRecipeSets(int value) {
-                config().setChannelRecipeSets(channel, value);
-            }
-
-            @Override
             public boolean exporting() {
                 return config().getChannelMode(channel) == ChannelMode.EXPORT;
-            }
-
-            @Override
-            public boolean hasCard() {
-                ItemStack[] stacks = new ItemStack[getFilterSlotCount()];
-                for (int slot = 0; slot < stacks.length; slot++) {
-                    stacks[slot] = config().getFilterItem(channel, slot);
-                }
-                return RecipeCardItem.anyIn(stacks);
             }
 
             @Override

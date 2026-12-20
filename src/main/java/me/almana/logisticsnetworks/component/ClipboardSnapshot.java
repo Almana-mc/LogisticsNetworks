@@ -65,7 +65,6 @@ public record ClipboardSnapshot(
             ChannelMode mode,
             int types,
             List<Integer> batches,
-            int recipeSets,
             int tickDelay,
             Optional<IoSide> direction,
             RedstoneMode redstoneMode,
@@ -77,7 +76,7 @@ public record ClipboardSnapshot(
 
         public static final List<Integer> MAX_BATCHES = List.of(0, 0, 0, 0, 0);
         public static final ChannelState DEFAULT = new ChannelState(false, ChannelMode.IMPORT, ChannelType.ITEM.bit(),
-                MAX_BATCHES, 0, 20, Optional.of(IoSide.UP), RedstoneMode.IGNORED, DistributionMode.PRIORITY,
+                MAX_BATCHES, 20, Optional.of(IoSide.UP), RedstoneMode.IGNORED, DistributionMode.PRIORITY,
                 FilterMode.MATCH_ANY, 0, "", false);
         public static final Codec<Optional<IoSide>> DIRECTION = Codec.STRING.xmap(ChannelState::parseDirection,
                 direction -> direction.map(IoSide::key).orElse(IoSide.ALL.key()));
@@ -91,7 +90,6 @@ public record ClipboardSnapshot(
                         .forGetter(state -> Optional.of(ChannelType.listOf(state.types))),
                 Codec.INT.lenientOptionalFieldOf("batch_size").forGetter(state -> Optional.empty()),
                 BATCHES.lenientOptionalFieldOf("batches").forGetter(state -> Optional.of(batchMap(state.batches))),
-                Codec.INT.lenientOptionalFieldOf("recipe_sets", 0).forGetter(ChannelState::recipeSets),
                 Codec.INT.lenientOptionalFieldOf("tick_delay", 20).forGetter(ChannelState::tickDelay),
                 DIRECTION.lenientOptionalFieldOf("direction", Optional.empty()).forGetter(ChannelState::direction),
                 Codec.STRING.lenientOptionalFieldOf("redstone_mode", "ignored")
@@ -114,7 +112,6 @@ public record ClipboardSnapshot(
             types &= ChannelType.ALL;
             batches = batches == null || batches.size() != MAX_BATCHES.size()
                     ? MAX_BATCHES : batches.stream().map(value -> Math.max(0, value)).toList();
-            recipeSets = Math.max(0, recipeSets);
             tickDelay = Math.max(1, tickDelay);
             direction = direction == null ? Optional.empty() : direction;
             redstoneMode = redstoneMode == null ? RedstoneMode.IGNORED : redstoneMode;
@@ -126,7 +123,7 @@ public record ClipboardSnapshot(
 
         public static ChannelState fromSerialized(boolean enabled, ChannelMode mode, ChannelType type,
                 Optional<List<ChannelType>> types, Optional<Integer> batchSize,
-                Optional<Map<ChannelType, Integer>> batches, int recipeSets, int tickDelay,
+                Optional<Map<ChannelType, Integer>> batches, int tickDelay,
                 Optional<IoSide> direction, String redstoneMode, DistributionMode distributionMode,
                 FilterMode filterMode, int priority, String name, boolean resourceRoundRobin) {
             int mask = types.map(ChannelType::maskOf).orElse(type.bit());
@@ -137,7 +134,6 @@ public record ClipboardSnapshot(
                     mode,
                     mask,
                     values,
-                    recipeSets,
                     tickDelay,
                     direction,
                     RedstoneMode.fromSerialized(redstoneMode),
@@ -153,7 +149,7 @@ public record ClipboardSnapshot(
                 DistributionMode distributionMode, FilterMode filterMode, int priority, String name,
                 boolean resourceRoundRobin) {
             return fromSerialized(enabled, mode, type, Optional.empty(), Optional.of(batchSize), Optional.empty(),
-                    0, tickDelay, direction, redstoneMode, distributionMode, filterMode, priority, name,
+                    tickDelay, direction, redstoneMode, distributionMode, filterMode, priority, name,
                     resourceRoundRobin);
         }
 

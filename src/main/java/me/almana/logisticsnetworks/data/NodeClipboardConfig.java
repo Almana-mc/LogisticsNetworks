@@ -139,7 +139,6 @@ public final class NodeClipboardConfig {
         ChannelMode mode;
         int types = ChannelType.ITEM.bit();
         final int[] batches = new int[ChannelType.values().length];
-        int recipeSets;
         int tickDelay;
         IoSide ioDirection;
         RedstoneMode redstoneMode;
@@ -182,7 +181,6 @@ public final class NodeClipboardConfig {
                     config.mode,
                     config.types,
                     Arrays.stream(config.batches).boxed().toList(),
-                    config.recipeSets,
                     config.tickDelay,
                     Optional.of(config.ioDirection),
                     config.redstoneMode,
@@ -235,7 +233,6 @@ public final class NodeClipboardConfig {
             for (ChannelType type : ChannelType.values()) {
                 config.batches[type.ordinal()] = state.batches().get(type.ordinal());
             }
-            config.recipeSets = state.recipeSets();
             config.tickDelay = state.tickDelay();
             config.ioDirection = state.direction().orElse(IoSide.ALL);
             config.redstoneMode = state.redstoneMode();
@@ -413,14 +410,6 @@ public final class NodeClipboardConfig {
         int cap = NodeUpgradeData.getOperationCap(type, getUpgradeTier());
         getChannelConfig(channel).batches[type.ordinal()] =
                 type == ChannelType.ENERGY || batch > cap ? 0 : Math.max(0, batch);
-    }
-
-    public int getChannelRecipeSets(int channel) {
-        return getChannelConfig(channel).recipeSets;
-    }
-
-    public void setChannelRecipeSets(int channel, int sets) {
-        getChannelConfig(channel).recipeSets = Math.max(0, sets);
     }
 
     public int getChannelTickDelay(int channel) {
@@ -662,7 +651,6 @@ public final class NodeClipboardConfig {
                 for (ChannelType type : ChannelType.values()) {
                     config.batches[type.ordinal()] = channel.getBatch(type);
                 }
-                config.recipeSets = channel.getRecipeSets();
                 config.tickDelay = channel.getTickDelay();
                 config.ioDirection = channel.getIoSide();
                 config.redstoneMode = channel.getRedstoneMode();
@@ -1141,7 +1129,6 @@ public final class NodeClipboardConfig {
             for (ChannelType type : ChannelType.values()) {
                 channel.setBatch(type, config.batches[type.ordinal()]);
             }
-            channel.setRecipeSets(config.recipeSets);
             channel.setTickDelay(config.tickDelay);
             channel.setIoSide(config.ioDirection);
             channel.setRedstoneMode(config.redstoneMode);
@@ -1169,9 +1156,6 @@ public final class NodeClipboardConfig {
     }
 
     private static boolean isDefaultTypes(ChannelConfig config, ChannelConfig defaults) {
-        if (config.recipeSets != 0) {
-            return false;
-        }
         if (config.types == defaults.types && Arrays.equals(config.batches, defaults.batches)) {
             return true;
         }

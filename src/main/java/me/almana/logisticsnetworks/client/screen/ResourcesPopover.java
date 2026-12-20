@@ -22,18 +22,13 @@ final class ResourcesPopover {
         void setBatch(ChannelType type, int value);
         int cap(ChannelType type);
         long energyCap();
-        int recipeSets();
-        void setRecipeSets(int value);
         boolean exporting();
-        boolean hasCard();
         void commit();
     }
 
     static final int W = 164;
     private static final int ROW_H = 13;
     private static final int HEADER_H = 15;
-    private static final int SETS_ROW = ChannelType.values().length;
-    private static final int MAX_SETS = 1024;
 
     private final Font font;
     private Target target;
@@ -107,7 +102,7 @@ final class ResourcesPopover {
         ClickSound.play();
         if (mx >= x + W - 64) {
             if (editable(row)) amountClick(row, action);
-        } else if (row < SETS_ROW) {
+        } else {
             target.setTypes(target.types() ^ ChannelType.values()[row].bit());
         }
         target.commit();
@@ -137,11 +132,6 @@ final class ResourcesPopover {
 
     private void renderRow(GuiGraphics g, Theme t, int row, int ry, int mx, int my) {
         if (inside(mx, my, x, ry, W, ROW_H)) g.fill(x, ry, x + W, ry + ROW_H, 0x22FFFFFF);
-        if (row == SETS_ROW) {
-            g.drawString(font, ResourceLabels.tr("recipe_sets"), x + 20, ry + 3, t.text(), false);
-            if (editRow != row) chip(g, t, row, ry, mx, my);
-            return;
-        }
         ChannelType type = ChannelType.values()[row];
         boolean on = type.in(target.types());
         boolean locked = !type.in(target.available());
@@ -209,31 +199,28 @@ final class ResourcesPopover {
     // At or above cap = Max
     private void store(int row, int value) {
         int stored = value >= cap(row) ? 0 : Math.max(1, value);
-        if (row == SETS_ROW) target.setRecipeSets(stored);
-        else target.setBatch(ChannelType.values()[row], stored);
+        target.setBatch(ChannelType.values()[row], stored);
     }
 
     private boolean editable(int row) {
-        if (row == SETS_ROW) return true;
         ChannelType type = ChannelType.values()[row];
         return target.exporting() && type != ChannelType.ENERGY && type.in(target.available());
     }
 
     private int value(int row) {
-        return row == SETS_ROW ? target.recipeSets() : target.batch(ChannelType.values()[row]);
+        return target.batch(ChannelType.values()[row]);
     }
 
     private int cap(int row) {
-        return row == SETS_ROW ? MAX_SETS : target.cap(ChannelType.values()[row]);
+        return target.cap(ChannelType.values()[row]);
     }
 
     private String amountLabel(int row, boolean full) {
-        boolean energy = row < SETS_ROW && ChannelType.values()[row] == ChannelType.ENERGY;
+        boolean energy = ChannelType.values()[row] == ChannelType.ENERGY;
         long value = energy ? target.energyCap() : value(row) <= 0 ? cap(row) : value(row);
         String amount = value == Long.MAX_VALUE
                 ? Component.translatable("tooltip.logisticsnetworks.upgrade.unlimited").getString()
                 : full ? String.format(Locale.ROOT, "%,d", value) : ResourceLabels.amount(value);
-        if (row == SETS_ROW) return amount;
         return switch (ChannelType.values()[row]) {
             case FLUID -> Component.translatable("gui.logisticsnetworks.node.value.batch.fluid", amount).getString();
             case ENERGY -> Component.translatable("gui.logisticsnetworks.node.value.batch.energy", amount).getString();
@@ -245,7 +232,7 @@ final class ResourcesPopover {
     }
 
     private int rows() {
-        return target.exporting() && target.hasCard() ? SETS_ROW + 1 : SETS_ROW;
+        return ChannelType.values().length;
     }
 
     private int height() {

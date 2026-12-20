@@ -267,7 +267,6 @@
   "gui.logisticsnetworks.node.resources.title": "Resources",
   "gui.logisticsnetworks.node.resources.all": "All",
   "gui.logisticsnetworks.node.resources.none": "None",
-  "gui.logisticsnetworks.node.resources.recipe_sets": "Recipe sets",
   "gui.logisticsnetworks.node.resources.summary.all": "All",
   "gui.logisticsnetworks.node.resources.summary.none": "None",
   "gui.logisticsnetworks.node.resources.summary.some": "%s of %s",

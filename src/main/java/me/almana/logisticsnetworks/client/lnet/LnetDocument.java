@@ -336,6 +336,6 @@ final class LnetDocument {
         return !s.enabled() && s.mode() == ChannelMode.IMPORT && s.name().isBlank()
                 && s.direction().orElse(IoSide.ALL) == IoSide.UP && s.tickDelay() == 20 && s.priority() == 0
                 && s.redstoneMode() == RedstoneMode.IGNORED && s.distributionMode() == DistributionMode.PRIORITY
-                && s.filterMode() == FilterMode.MATCH_ANY && !s.resourceRoundRobin() && s.recipeSets() == 0;
+                && s.filterMode() == FilterMode.MATCH_ANY && !s.resourceRoundRobin();
     }
 }

@@ -17,7 +17,6 @@ import me.almana.logisticsnetworks.filter.VirtualFilterType;
 import me.almana.logisticsnetworks.registration.ModTags;
 import me.almana.logisticsnetworks.integration.guideme.GuideMeCompat;
 import me.almana.logisticsnetworks.entity.LogisticsNodeEntity;
-import me.almana.logisticsnetworks.item.RecipeCardItem;
 import me.almana.logisticsnetworks.menu.NodeMenu;
 import me.almana.logisticsnetworks.network.AddNodeFilterItemPayload;
 import me.almana.logisticsnetworks.network.AssignNetworkPayload;
@@ -1818,23 +1817,8 @@ public class NodeEditorScreen<T extends NodeMenu> extends AbstractContainerScree
             }
 
             @Override
-            public int recipeSets() {
-                return ch.getRecipeSets();
-            }
-
-            @Override
-            public void setRecipeSets(int value) {
-                ch.setRecipeSets(value);
-            }
-
-            @Override
             public boolean exporting() {
                 return ch.getMode() == ChannelMode.EXPORT;
-            }
-
-            @Override
-            public boolean hasCard() {
-                return RecipeCardItem.anyIn(ch.getFilterItems());
             }
 
             @Override

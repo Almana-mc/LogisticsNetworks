@@ -67,7 +67,6 @@ public class ChannelData {
     private ChannelMode mode = ChannelMode.IMPORT;
     private int types = ChannelType.ITEM.bit();
     private final int[] batches = new int[ChannelType.values().length];
-    private int recipeSets;
     private int tickDelay = 20;
     private IoSide ioDirection = IoSide.UP;
     private RedstoneMode redstoneMode = RedstoneMode.IGNORED;
@@ -101,7 +100,6 @@ public class ChannelData {
         for (ChannelType type : ChannelType.values()) {
             channel.setBatch(type, settings.batches().get(type.ordinal()));
         }
-        channel.setRecipeSets(settings.recipeSets());
         channel.setTickDelay(settings.tickDelay());
         channel.setIoSide(settings.direction().orElse(IoSide.ALL));
         channel.setRedstoneMode(settings.redstoneMode());
@@ -115,7 +113,7 @@ public class ChannelData {
     }
 
     private ChannelState settings() {
-        return new ChannelState(enabled, mode, types, Arrays.stream(batches).boxed().toList(), recipeSets,
+        return new ChannelState(enabled, mode, types, Arrays.stream(batches).boxed().toList(),
                 tickDelay, Optional.of(ioDirection), redstoneMode, distributionMode, filterMode, priority,
                 name, resourceRoundRobin);
     }
@@ -196,14 +194,6 @@ public class ChannelData {
 
     public void setBatch(ChannelType type, int batch) {
         batches[type.ordinal()] = Math.max(0, batch);
-    }
-
-    public int getRecipeSets() {
-        return recipeSets;
-    }
-
-    public void setRecipeSets(int sets) {
-        recipeSets = Math.max(0, sets);
     }
 
     public int getTickDelay() {
@@ -365,7 +355,6 @@ public class ChannelData {
         this.mode = source.mode;
         this.types = source.types;
         System.arraycopy(source.batches, 0, this.batches, 0, this.batches.length);
-        this.recipeSets = source.recipeSets;
         setTickDelay(source.tickDelay);
         this.ioDirection = source.ioDirection;
         this.redstoneMode = source.redstoneMode;

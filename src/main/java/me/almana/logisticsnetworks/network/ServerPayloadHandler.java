@@ -168,7 +168,6 @@ public class ServerPayloadHandler {
             if (type.ordinal() < payload.batches().size())
                 channel.setBatch(type, payload.batches().get(type.ordinal()));
         }
-        channel.setRecipeSets(payload.recipeSets());
         channel.setTickDelay(payload.tickDelay());
 
         if (isValidEnum(payload.directionOrdinal(), IoSide.values()))
