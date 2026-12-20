@@ -15,7 +15,7 @@ import java.util.List;
 
 final class RecipeCardCells {
 
-    static final int COLOR_SLOT = 0xFF2A2A2A;
+    private static final int COLOR_SLOT = 0xFF2A2A2A;
     static final int COLOR_SLOT_BORDER = 0xFF444444;
     static final int COLOR_BTN = 0xFF2E2E2E;
     static final int COLOR_BTN_ON = 0xFF2E5E2E;
@@ -30,7 +30,7 @@ final class RecipeCardCells {
     private static final int CELL_W = 88;
     private static final int CELL_H = 20;
     static final int TAG_X = 52;
-    static final int EDIT_X = 72;
+    private static final int EDIT_X = 72;
     private static final int ITEM_BOX_W = 26;
     private static final int AMOUNT_BOX_W = 36;
 
@@ -54,7 +54,7 @@ final class RecipeCardCells {
         graphics.fill(x, y, x + 16, y + 16, COLOR_SLOT);
     }
 
-    static void icon(GuiGraphics graphics, RecipeCardData.Ingredient ingredient, int x, int y) {
+    private static void icon(GuiGraphics graphics, RecipeCardData.Ingredient ingredient, int x, int y) {
         boolean drawn = switch (ingredient.kind()) {
             case FLUID -> FilterResourceRenderer.renderFluid(graphics, ingredient.fluidStack(FluidType.BUCKET_VOLUME), x, y);
             case CHEMICAL -> FilterResourceRenderer.renderChemical(graphics, ingredient.chemical().orElseThrow(), x, y);

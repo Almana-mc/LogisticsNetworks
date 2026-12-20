@@ -44,11 +44,6 @@ final class IngredientDetailHost implements EntryDetailPage.Host {
         frozen = false;
     }
 
-    // Row may have moved
-    void freeze() {
-        frozen = true;
-    }
-
     boolean frozen() {
         return frozen;
     }

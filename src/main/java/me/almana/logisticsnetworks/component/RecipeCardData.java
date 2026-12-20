@@ -164,11 +164,6 @@ public record RecipeCardData(List<Ingredient> ingredients, Optional<StackSnapsho
                     Optional.empty(), Optional.empty(), count);
         }
 
-        public static Ingredient ofTag(ResourceLocation tag, int count) {
-            return new Ingredient(Optional.empty(), Optional.of(TagKey.create(Registries.ITEM, tag)),
-                    Optional.empty(), Optional.empty(), count);
-        }
-
         public static Ingredient ofFluid(FluidStack stack) {
             return new Ingredient(Optional.empty(), Optional.empty(),
                     Optional.of(BuiltInRegistries.FLUID.getKey(stack.getFluid()).toString()), Optional.empty(),
