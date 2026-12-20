@@ -14,6 +14,7 @@ import me.almana.logisticsnetworks.filter.FilterItemData;
 import me.almana.logisticsnetworks.filter.ModFilterData;
 import me.almana.logisticsnetworks.filter.NameFilterData;
 import me.almana.logisticsnetworks.filter.VirtualFilterType;
+import me.almana.logisticsnetworks.integration.storage.LinkedStorage;
 import me.almana.logisticsnetworks.registration.ModTags;
 import me.almana.logisticsnetworks.integration.guideme.GuideMeCompat;
 import me.almana.logisticsnetworks.entity.LogisticsNodeEntity;
@@ -1018,6 +1019,7 @@ public class NodeEditorScreen<T extends NodeMenu> extends AbstractContainerScree
         if (node == null || item.isEmpty() || item.is(ModTags.FILTERS)) {
             return;
         }
+        ItemStack entry = LinkedStorage.readPatternRecipe(item, node.level());
         ChannelData ch = node.getChannel(selectedChannel);
         if (ch == null || !ch.hasFilterableType()) {
             return;
@@ -1030,12 +1032,12 @@ public class NodeEditorScreen<T extends NodeMenu> extends AbstractContainerScree
         } else {
             filter = filter.copy();
         }
-        if (!FilterItemData.addItem(filter, item)) {
+        if (!FilterItemData.addItem(filter, entry)) {
             return;
         }
         ch.setFilterItem(slot, filter);
         PacketDistributor.sendToServer(new AddNodeFilterItemPayload(
-                node.getId(), selectedChannel, slot, item.copyWithCount(1)));
+                node.getId(), selectedChannel, slot, entry.copyWithCount(1)));
         filterAddedToastUntil = System.currentTimeMillis() + 1500;
     }
 
