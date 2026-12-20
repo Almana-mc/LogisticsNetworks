@@ -1,6 +1,8 @@
 package me.almana.logisticsnetworks.integration.storage;
 
+import me.almana.logisticsnetworks.component.LogisticsDataComponents;
 import me.almana.logisticsnetworks.component.RecipeCardData;
+import me.almana.logisticsnetworks.component.StackSnapshot;
 import me.almana.logisticsnetworks.data.IoSide;
 import me.almana.logisticsnetworks.integration.curios.CuriosCompat;
 import me.almana.logisticsnetworks.item.WornWrench;
@@ -25,6 +27,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 public final class LinkedStorage {
@@ -151,6 +154,17 @@ public final class LinkedStorage {
             if (adapter.isPattern(stack, level)) return adapter.readPatternIngredients(stack, level);
         }
         return List.of();
+    }
+
+    public static ItemStack readPatternRecipe(ItemStack stack, Level level) {
+        List<RecipeCardData.Ingredient> ingredients = readPatternIngredients(stack, level);
+        if (ingredients.isEmpty()) return stack;
+        Optional<StackSnapshot> output = readPatternOutputs(stack, level).stream().findFirst()
+                .map(entry -> StackSnapshot.of(entry.item().copyWithCount(entry.amount())));
+        ItemStack carrier = stack.copyWithCount(1);
+        carrier.set(LogisticsDataComponents.RECIPE_CARD.get(),
+                new RecipeCardData(ingredients, output, false).sanitized());
+        return carrier;
     }
 
     @Nullable

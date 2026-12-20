@@ -12,6 +12,7 @@ import me.almana.logisticsnetworks.data.NodeClipboardConfig;
 import me.almana.logisticsnetworks.entity.LogisticsNodeEntity;
 import me.almana.logisticsnetworks.filter.*;
 import me.almana.logisticsnetworks.integration.mekanism.MekanismCompat;
+import me.almana.logisticsnetworks.integration.storage.LinkedStorage;
 import me.almana.logisticsnetworks.item.*;
 import me.almana.logisticsnetworks.logic.NodeAccessPolicy;
 import me.almana.logisticsnetworks.network.ServerPayloadHandler;
@@ -1150,7 +1151,8 @@ public class FilterMenu extends AbstractContainerMenu {
             }
         }
 
-        setItemFilterEntry(player, slotId, held);
+        setItemFilterEntry(player, slotId,
+                interactionMode == 1 ? held : LinkedStorage.readPatternRecipe(held, player.level()));
     }
 
     private void handleExtractorClick(Player player, int interactionMode) {
@@ -1225,10 +1227,11 @@ public class FilterMenu extends AbstractContainerMenu {
             ItemStack held = source.getItem();
 
             if (!held.is(ModTags.FILTERS)) {
+                ItemStack entry = LinkedStorage.readPatternRecipe(held, player.level());
                 for (int i = 0; i < slotCount; i++) {
                     if (isSlotOccupied(i))
                         continue;
-                    if (setItemFilterEntry(player, i, held))
+                    if (setItemFilterEntry(player, i, entry))
                         break;
                 }
             }
