@@ -71,19 +71,14 @@ final class LnetFilterText {
             checkSize();
         }
 
-        void addCard(String text, HolderLookup.Provider registries, Consumer<String> skip) throws IOException {
-            try {
-                entries.add(LnetRecipeText.cardEntry(LnetRecipeText.readCard(text, registries), entries.size()));
-            } catch (LnetEntryText.MissingMod e) {
-                skip.accept("recipe dropped, " + e.getMessage());
-                droppedCard = true;
-                skippedKinds.addAll(EnumSet.allOf(ChannelType.class));
-            }
-            checkSize();
+        void dropCard(Consumer<String> skip) {
+            skip.accept("recipe dropped, recipe cards are retired, add the pattern to the filter instead");
+            droppedCard = true;
+            skippedKinds.addAll(EnumSet.allOf(ChannelType.class));
         }
 
         boolean hasCard() {
-            return entries != null && entries.stream().anyMatch(LnetRecipeText::isCard);
+            return entries != null && entries.stream().anyMatch(entry -> RecipeCardData.isRecipe(entry.item()));
         }
 
         ItemStack build() {
@@ -202,23 +197,16 @@ final class LnetFilterText {
         if (!entries(filter).stream().allMatch(entry -> survives(entry, settings.target(), mode, registries))) {
             return List.of("raw filter: " + LnetEntryText.writeItem(filter, registries));
         }
-        List<String> lines = new ArrayList<>();
         List<String> plain = new ArrayList<>();
         for (GeneralFilterEntry entry : entries(filter)) {
-            if (LnetRecipeText.isCard(entry)) {
-                RecipeCardData card = RecipeCardData.of(entry.item().toStack());
-                if (!card.ingredients().isEmpty()) {
-                    lines.add("recipe: " + LnetRecipeText.writeCard(card, registries));
-                }
-            } else if (!LnetEntryText.isBlank(entry)) {
+            if (!LnetEntryText.isBlank(entry)) {
                 plain.add(LnetEntryText.writeEntry(entry, settings.target(), mode, registries));
             }
         }
         if (!joinable(plain)) {
             return List.of("raw filter: " + LnetEntryText.writeItem(filter, registries));
         }
-        lines.add(0, withBody(head + ":", String.join(", ", plain)));
-        return lines;
+        return List.of(withBody(head + ":", String.join(", ", plain)));
     }
 
     private static boolean joinable(List<String> parts) {
@@ -228,12 +216,7 @@ final class LnetFilterText {
     private static boolean survives(GeneralFilterEntry entry, FilterTargetType target, ChannelMode mode,
             HolderLookup.Provider registries) {
         try {
-            if (LnetRecipeText.isCard(entry)) {
-                RecipeCardData card = RecipeCardData.of(entry.item().toStack());
-                if (!card.ingredients().isEmpty()) {
-                    LnetRecipeText.readCard(LnetRecipeText.writeCard(card, registries), registries);
-                }
-            } else if (!LnetEntryText.isBlank(entry)) {
+            if (!LnetEntryText.isBlank(entry)) {
                 String text = LnetEntryText.writeEntry(entry, target, mode, registries);
                 LnetEntryText.readEntry(text, 0, mode, target, registries);
             }
@@ -255,7 +238,7 @@ final class LnetFilterText {
         List<GeneralFilterEntry> entries = entries(filter).stream().filter(entry -> !LnetEntryText.isBlank(entry))
                 .toList();
         boolean simple = entries.stream().allMatch(entry -> LnetEntryText.hasTarget(entry)
-                && !LnetRecipeText.isCard(entry)
+                && !RecipeCardData.isRecipe(entry.item())
                 && entry.counts().stock() == 0 && entry.counts().amount() == 0
                 && entry.slotMapping().slots().isEmpty()
                 && entry.side() == null
