@@ -40,11 +40,10 @@ Hold **Modifier Key 2** (Ctrl by default) and click the cell to edit that copy. 
 
 A channel with a card sends whole sets: items, fluids and chemicals together. The card's kinds must be switched on in **Resources** on the sender and on each receiver. A receiver only gets the kinds it accepts, and a card that needs a kind the sender has off sends nothing. The receivers are the import channels with the same number. A receiver must accept every resource in the card through its side, and its own filter only restricts its own resource type. Chemicals need a Mekanism Chemical Upgrade on the sending node; without it, a card that contains chemicals sends nothing.
 
-Set how many whole sets move per operation on the **Recipe sets** line of the Resources popover (Max by default, at least one). The node's upgrade limits still cap each resource, so a set bigger than one operation's limit goes out one set at a time. The distribution mode decides who gets them:
+Each operation gives every receiver at most one set, so a machine never gets several recipes at once. The channel's **Batch** for each kind in the Resources popover sets how many sets leave per operation: with an Item batch of 64 and a card for 2 iron + 1 coal, up to 21 sets go out, one per receiver. A set bigger than the batch still goes out, one per operation. The distribution mode decides who gets them:
 
-- **Priority / Nearest / Farthest**: fill the first receiver, then the next.
-- **Priority Robin**: one receiver per operation, rotating.
-- **Equal Distribution**: sets are split evenly; leftovers go to the first receivers.
+- **Priority / Nearest / Farthest / Equal Distribution**: one set to each receiver in order until the batch runs out.
+- **Priority Robin**: one set to one receiver per operation, rotating.
 
 If a receiver can't fit a whole set, it gets nothing. Each ingredient goes in through the side set on its pencil, or the node's side by default, so one node can feed a machine that takes its inputs on different faces.
 
@@ -54,4 +53,4 @@ Turn on **Blocking** to send only to receivers that hold none of this channel's 
 
 ## Mixing with normal filters
 
-A filter can hold cards and normal entries together. Recipe sets go first, then the normal entries move loose resources of their own kind. With a card, the channel sends only whole sets plus loose filter entries, so other kinds, including Energy and Source, don't move. Recipe sets and loose entries use separate budgets: the Recipe sets line for the cards, and the kind's Batch for the loose entries. In Match Any, a card channel with a loose whitelist plus a blacklist sends every item the blacklist doesn't list through the loose lane, not just whitelisted items; Match All keeps the loose lane to whitelisted items only.
+A filter can hold cards and normal entries together. Recipe sets go first, then the normal entries move loose resources of their own kind. With a card, the channel sends only whole sets plus loose filter entries, so other kinds, including Energy and Source, don't move. Both share the kind's Batch: loose entries only move what the sets leave that operation. In Match Any, a card channel with a loose whitelist plus a blacklist sends every item the blacklist doesn't list through the loose lane, not just whitelisted items; Match All keeps the loose lane to whitelisted items only.
