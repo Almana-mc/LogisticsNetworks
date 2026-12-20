@@ -656,13 +656,10 @@ public class ServerPayloadHandler {
                 return;
             RecipeCardData data = payload.data().sanitized();
             ItemStack card = menu.card(player).copy();
-            if (!RecipeCardItem.is(card) || data.equals(RecipeCardData.of(card)))
+            if (!RecipeCardData.isRecipe(card) || data.ingredients().isEmpty()
+                    || data.equals(RecipeCardData.of(card)))
                 return;
-            if (data.ingredients().isEmpty()) {
-                card.remove(LogisticsDataComponents.RECIPE_CARD.get());
-            } else {
-                card.set(LogisticsDataComponents.RECIPE_CARD.get(), data);
-            }
+            card.set(LogisticsDataComponents.RECIPE_CARD.get(), data);
             menu.store(player, card);
             menu.setData(data);
         });

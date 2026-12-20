@@ -7,7 +7,6 @@ import me.almana.logisticsnetworks.data.NodeClipboardConfig;
 import me.almana.logisticsnetworks.entity.LogisticsNodeEntity;
 import me.almana.logisticsnetworks.filter.FilterItemData;
 import me.almana.logisticsnetworks.filter.VirtualFilterType;
-import me.almana.logisticsnetworks.item.RecipeCardItem;
 import me.almana.logisticsnetworks.item.WrenchItem;
 import me.almana.logisticsnetworks.network.ServerPayloadHandler;
 import me.almana.logisticsnetworks.network.SetRecipeCardPayload;
@@ -73,13 +72,9 @@ public class RecipeCardMenu extends AbstractContainerMenu {
                 buf.readVarInt(), RecipeCardData.STREAM_CODEC.decode(buf));
     }
 
-    public static void openHand(ServerPlayer player, InteractionHand hand) {
-        open(player, hand, null, -1, -1, -1, RecipeCardData.of(player.getItemInHand(hand)));
-    }
-
     public static boolean openEntry(ServerPlayer player, FilterMenu filter, int entry) {
         ItemStack card = FilterItemData.getEntry(filter.getOpenedStack(), entry);
-        if (!RecipeCardItem.is(card) || !filter.isBoundFilter() || filter.getGraphContext() != null) return false;
+        if (!RecipeCardData.isRecipe(card) || !filter.isBoundFilter() || filter.getGraphContext() != null) return false;
         LogisticsNodeEntity source = filter.getNodeSource();
         open(player, source == null ? filter.getHand() : null, source, filter.getNodeChannel(),
                 filter.getNodeFilterSlot(), entry, RecipeCardData.of(card));
@@ -126,7 +121,6 @@ public class RecipeCardMenu extends AbstractContainerMenu {
 
     // Server side only
     public ItemStack card(Player player) {
-        if (!isEntryTarget()) return player.getItemInHand(hand);
         if (node != null) return FilterItemData.getEntry(node.getChannel(channel).getFilterItem(filterSlot), entry);
         NodeClipboardConfig clipboard = WrenchItem.getClipboard(wrench(player), player.registryAccess());
         return clipboard == null ? ItemStack.EMPTY
@@ -135,9 +129,7 @@ public class RecipeCardMenu extends AbstractContainerMenu {
 
     // Server side only
     public void store(Player player, ItemStack card) {
-        if (!isEntryTarget()) {
-            player.setItemInHand(hand, card);
-        } else if (node != null) {
+        if (node != null) {
             ChannelData target = node.getChannel(channel);
             target.setFilterItem(filterSlot, withEntry(target.getFilterItem(filterSlot), card));
             ServerPayloadHandler.sendChannelSyncToViewers(node, channel, target);
@@ -163,10 +155,6 @@ public class RecipeCardMenu extends AbstractContainerMenu {
         return copy;
     }
 
-    public boolean isEntryTarget() {
-        return channel >= 0;
-    }
-
     public boolean isNodeTarget() {
         return entityId >= 0;
     }
@@ -185,15 +173,14 @@ public class RecipeCardMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        if (!isEntryTarget()) return RecipeCardItem.is(player.getItemInHand(hand));
         if (isNodeTarget()) return node == null || node.isAlive() && node.isOwnedBy(player)
-                && RecipeCardItem.is(card(player));
+                && RecipeCardData.isRecipe(card(player));
         return wrench(player).getItem() instanceof WrenchItem;
     }
 
     @Override
     public boolean clickMenuButton(Player player, int id) {
-        if (id != ID_BACK || !isEntryTarget() || isNodeTarget() || !(player instanceof ServerPlayer serverPlayer))
+        if (id != ID_BACK || isNodeTarget() || !(player instanceof ServerPlayer serverPlayer))
             return false;
         NodeClipboardConfig clipboard = WrenchItem.getClipboard(wrench(player), player.registryAccess());
         if (clipboard == null || !FilterMenu.openClipboard(serverPlayer, clipboard, hand, channel, filterSlot,
@@ -205,7 +192,7 @@ public class RecipeCardMenu extends AbstractContainerMenu {
 
     @Override
     public void clicked(int slotId, int button, ClickType clickType, Player player) {
-        // Hotkeys can't move edited card
+        // Hotkeys can't move wrench
         if (clickType == ClickType.SWAP && (button == locked || hand == InteractionHand.OFF_HAND && button == 40)) {
             return;
         }

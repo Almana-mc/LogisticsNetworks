@@ -96,7 +96,7 @@ final class IngredientDetailHost implements EntryDetailPage.Host {
 
     @Override
     public boolean shows(Part part) {
-        return false;
+        return part == Part.BATCH;
     }
 
     @Override
@@ -192,7 +192,7 @@ final class IngredientDetailHost implements EntryDetailPage.Host {
 
     @Override
     public int batch(int entry) {
-        return 0;
+        return ingredient(entry).count();
     }
 
     @Override
@@ -202,6 +202,7 @@ final class IngredientDetailHost implements EntryDetailPage.Host {
 
     @Override
     public void setAmounts(int entry, int batch, int stock) {
+        if (batch >= 1) change(entry, ingredient -> ingredient.withCount(batch));
     }
 
     @Override
