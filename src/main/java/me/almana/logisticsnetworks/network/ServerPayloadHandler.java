@@ -689,7 +689,8 @@ public class ServerPayloadHandler {
             ItemStack item = payload.item();
             if (item.isEmpty() || item.is(ModTags.FILTERS))
                 return;
-            item = LinkedStorage.readPatternRecipe(item, node.level());
+            if (RecipeCardData.isRecipe(item))
+                item = LinkedStorage.readPatternRecipe(item, node.level());
             if (!channel.hasFilterableType())
                 return;
 

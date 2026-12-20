@@ -22,6 +22,7 @@ import me.almana.logisticsnetworks.filter.NameFilterData;
 import me.almana.logisticsnetworks.filter.VirtualFilterType;
 import me.almana.logisticsnetworks.integration.ars.ArsCompat;
 import me.almana.logisticsnetworks.integration.guideme.GuideMeCompat;
+import me.almana.logisticsnetworks.integration.storage.LinkedStorage;
 import me.almana.logisticsnetworks.integration.mekanism.MekanismCompat;
 import me.almana.logisticsnetworks.menu.ClipboardMenu;
 import me.almana.logisticsnetworks.network.RequestChannelListPayload;
@@ -733,7 +734,7 @@ public class ClipboardScreen extends AbstractContainerScreen<ClipboardMenu> impl
                 ItemStack carried = menu.getCarried();
                 if (!carried.isEmpty() && !carried.is(ModTags.FILTERS)) {
                     ClickSound.play();
-                    addItemToFilterSlot(slot, carried);
+                    addItemToFilterSlot(slot, action == 0 ? LinkedStorage.readPatternRecipe(carried, minecraft.level) : carried);
                     return true;
                 }
                 ItemStack filter = config().getFilterItem(selectedChannel, slot);

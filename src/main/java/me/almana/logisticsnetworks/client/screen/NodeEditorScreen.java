@@ -1019,7 +1019,6 @@ public class NodeEditorScreen<T extends NodeMenu> extends AbstractContainerScree
         if (node == null || item.isEmpty() || item.is(ModTags.FILTERS)) {
             return;
         }
-        ItemStack entry = LinkedStorage.readPatternRecipe(item, node.level());
         ChannelData ch = node.getChannel(selectedChannel);
         if (ch == null || !ch.hasFilterableType()) {
             return;
@@ -1032,12 +1031,12 @@ public class NodeEditorScreen<T extends NodeMenu> extends AbstractContainerScree
         } else {
             filter = filter.copy();
         }
-        if (!FilterItemData.addItem(filter, entry)) {
+        if (!FilterItemData.addItem(filter, item)) {
             return;
         }
         ch.setFilterItem(slot, filter);
         PacketDistributor.sendToServer(new AddNodeFilterItemPayload(
-                node.getId(), selectedChannel, slot, entry.copyWithCount(1)));
+                node.getId(), selectedChannel, slot, item.copyWithCount(1)));
         filterAddedToastUntil = System.currentTimeMillis() + 1500;
     }
 
@@ -1616,7 +1615,7 @@ public class NodeEditorScreen<T extends NodeMenu> extends AbstractContainerScree
                         if (!carried.isEmpty() && !carried.is(ModTags.FILTERS)
                                 && isFilterSlotItemAddable(i)) {
                             ClickSound.play();
-                            addItemToFilterSlot(i, carried);
+                            addItemToFilterSlot(i, action == 0 ? LinkedStorage.readPatternRecipe(carried, node.level()) : carried);
                             return true;
                         }
                         ItemStack current = channel.getFilterItem(i);
