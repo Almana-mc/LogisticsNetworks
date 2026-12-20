@@ -32,7 +32,6 @@ public class RecipeCardScreen extends AbstractContainerScreen<RecipeCardMenu> {
 
     private final IngredientDetailHost host = new IngredientDetailHost(this);
     private final EntryDetailPage page = new EntryDetailPage(Minecraft.getInstance().font, host);
-    private RecipeCardData known;
 
     public RecipeCardScreen(RecipeCardMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -43,30 +42,10 @@ public class RecipeCardScreen extends AbstractContainerScreen<RecipeCardMenu> {
     }
 
     @Override
-    protected void init() {
-        super.init();
-        reconcile();
-    }
-
-    @Override
     protected void containerTick() {
         super.containerTick();
-        reconcile();
         if (host.frozen() && page.isOpen()) page.close();
         page.tick();
-    }
-
-    private void reconcile() {
-        // External change, drop stale focus
-        if (menu.data() != known) {
-            known = menu.data();
-            setFocused(null);
-            host.freeze();
-        }
-    }
-
-    void edited() {
-        known = menu.data();
     }
 
     Rect2i pagePanel() {
@@ -91,7 +70,6 @@ public class RecipeCardScreen extends AbstractContainerScreen<RecipeCardMenu> {
             return true;
         }
         boolean handled = action != -1 && clickCard((int) mouseX - leftPos, (int) mouseY - topPos, action);
-        known = menu.data();
         return handled || super.mouseClicked(mouseX, mouseY, button);
     }
 

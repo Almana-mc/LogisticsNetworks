@@ -66,7 +66,6 @@ final class IngredientDetailHost implements EntryDetailPage.Host {
         RecipeCardData.Ingredient next = edit.apply(ingredient(entry));
         screen.getMenu().edit(data -> data.withIngredient(entry, next));
         frozen = screen.getMenu().data().ingredients().size() < size;
-        screen.edited();
     }
 
     private void changeNbt(int entry, UnaryOperator<GeneralFilterEntry.NbtConstraints> edit) {

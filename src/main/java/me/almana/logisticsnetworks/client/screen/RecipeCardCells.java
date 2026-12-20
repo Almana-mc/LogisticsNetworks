@@ -31,8 +31,8 @@ final class RecipeCardCells {
     private static final int CELL_H = 20;
     static final int TAG_X = 52;
     static final int EDIT_X = 72;
-    static final int ITEM_BOX_W = 26;
-    static final int AMOUNT_BOX_W = 36;
+    private static final int ITEM_BOX_W = 26;
+    private static final int AMOUNT_BOX_W = 36;
 
     private RecipeCardCells() {
     }

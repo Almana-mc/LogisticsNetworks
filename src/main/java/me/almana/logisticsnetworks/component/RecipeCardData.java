@@ -99,18 +99,6 @@ public record RecipeCardData(List<Ingredient> ingredients, Optional<StackSnapsho
         return new RecipeCardData(list, output, blocking).sanitized();
     }
 
-    public RecipeCardData withoutIngredient(int index) {
-        List<Ingredient> list = new ArrayList<>(ingredients);
-        if (index < list.size()) {
-            list.remove(index);
-        }
-        return new RecipeCardData(list, output, blocking);
-    }
-
-    public RecipeCardData withOutput(Optional<StackSnapshot> value) {
-        return new RecipeCardData(ingredients, value, blocking).sanitized();
-    }
-
     public RecipeCardData withBlocking(boolean value) {
         return new RecipeCardData(ingredients, output, value);
     }
@@ -243,10 +231,6 @@ public record RecipeCardData(List<Ingredient> ingredients, Optional<StackSnapsho
             if (tag.isEmpty()) return icon().getHoverName();
             MutableComponent text = Component.literal("#" + tag.get().location());
             return BuiltInRegistries.ITEM.getTag(tag.get()).isPresent() ? text : text.withStyle(ChatFormatting.RED);
-        }
-
-        public String amountText() {
-            return kind() == Kind.ITEM ? count + "×" : count + " mB";
         }
 
         // Anchored item, then its tags
