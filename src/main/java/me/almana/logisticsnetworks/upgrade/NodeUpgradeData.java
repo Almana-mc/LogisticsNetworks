@@ -56,10 +56,6 @@ public final class NodeUpgradeData {
         return Math.max(1, type == ChannelType.ENERGY || value <= 0 ? cap : Math.min(value, cap));
     }
 
-    public static int recipeBudget(ChannelData channel) {
-        return channel.getRecipeSets() <= 0 ? Integer.MAX_VALUE : channel.getRecipeSets();
-    }
-
     public static void applyTierChange(ChannelData channel, int previousTier, int tier) {
         if (tier == previousTier) return;
         for (ChannelType type : ChannelType.values()) {

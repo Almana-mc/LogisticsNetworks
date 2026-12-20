@@ -329,7 +329,7 @@ public class TransferEngine {
         if (items.isEmpty() && fluids.isEmpty() && chemicals.isEmpty())
             return Long.MAX_VALUE;
         int sets = RecipeChannel.transfer(sourceNode, level, channel, RecipeChannel.receivers(items, fluids, chemicals),
-                NodeUpgradeData.recipeBudget(channel), tier, dimensionalCache, capCache, telemetryActive);
+                tier, dimensionalCache, capCache, telemetryActive);
         if (sets < 0)
             return Long.MAX_VALUE;
         return finishChannelAttempt(sourceNode, channel, index, ChannelData.RECIPE_LANE, sets, gameTime, tier,

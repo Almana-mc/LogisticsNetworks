@@ -60,7 +60,7 @@ final class RecipeChannel {
     }
 
     static int transfer(LogisticsNodeEntity sourceNode, ServerLevel level, ChannelData channel,
-            List<TransferEngine.ImportTarget> targets, int batch, int tier, Map<UUID, Boolean> dimCache,
+            List<TransferEngine.ImportTarget> targets, int tier, Map<UUID, Boolean> dimCache,
             TransferCapabilityCache caps, boolean telemetry) {
         if (!sourceNode.isMountedOnCreate() && !level.isLoaded(sourceNode.getAttachedPos()))
             return -1;
@@ -84,8 +84,16 @@ final class RecipeChannel {
                 channel.getTelemetry().record(resource.type(), amount);
             }
         };
-        return RecipeSets.transfer(source, endpoints, cards, batch, tier, channel.getDistributionMode(),
+        return RecipeSets.transfer(source, endpoints, cards, budget(channel, tier), channel.getDistributionMode(),
                 listener, level.registryAccess(), cache);
+    }
+
+    private static long[] budget(ChannelData channel, int tier) {
+        long[] budget = new long[RecipeCardData.Kind.values().length];
+        for (RecipeCardData.Kind kind : RecipeCardData.Kind.values()) {
+            budget[kind.ordinal()] = NodeUpgradeData.effectiveBatch(channel, kind.channel, tier);
+        }
+        return budget;
     }
 
     // False when unreachable or paused

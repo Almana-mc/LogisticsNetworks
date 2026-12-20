@@ -6,7 +6,6 @@ import me.almana.logisticsnetworks.data.FlowResource;
 import me.almana.logisticsnetworks.data.IoSide;
 import me.almana.logisticsnetworks.filter.FilterItemData;
 import me.almana.logisticsnetworks.integration.mekanism.ChemicalLane;
-import me.almana.logisticsnetworks.upgrade.NodeUpgradeData;
 import mekanism.api.chemical.IChemicalHandler;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.world.item.ItemStack;
@@ -22,7 +21,7 @@ import java.util.Set;
 public final class RecipeSets {
 
     public interface SetMove {
-        int apply(int target, int sets);
+        boolean apply(int target);
     }
 
     public interface Listener {
@@ -64,8 +63,8 @@ public final class RecipeSets {
         return sides;
     }
 
-    public static int transfer(Source source, List<RecipeEndpoint> endpoints, List<RecipeCardData> cards, int batch,
-            int tier, DistributionMode mode, @Nullable Listener listener, HolderLookup.Provider provider,
+    public static int transfer(Source source, List<RecipeEndpoint> endpoints, List<RecipeCardData> cards,
+            long[] budget, DistributionMode mode, @Nullable Listener listener, HolderLookup.Provider provider,
             FilterItemData.ReadCache cache) {
         List<RecipeCardData.Ingredient> blockers = new ArrayList<>();
         for (RecipeCardData card : cards) {
@@ -73,42 +72,54 @@ public final class RecipeSets {
                 if (!blockers.contains(ingredient)) blockers.add(ingredient);
             }
         }
+        boolean robin = mode == DistributionMode.PRIORITY_ROBIN;
+        boolean[] served = new boolean[endpoints.size()];
         int moved = 0;
         for (RecipeCardData card : cards) {
-            if (moved >= batch) break;
+            if (robin && moved > 0) break;
             List<RecipeLane> lanes = lanes(source, card, endpoints, provider, cache);
-            List<Integer> usable = usable(card, endpoints);
+            List<Integer> usable = usable(card, endpoints, served);
             if (lanes.isEmpty() || usable.isEmpty()) continue;
-            int sets = setsPerOp(batch - moved, card, tier);
+            int sets = Math.min(setsWithin(budget, card, moved == 0), robin ? 1 : usable.size());
             for (RecipeLane lane : lanes) {
                 sets = Math.min(sets, lane.available(sets));
             }
             if (sets <= 0) continue;
             List<RecipeCardData.Ingredient> blocking = card.blocking() ? blockers : null;
-            moved += deal(mode, usable.size(), sets,
-                    (target, count) -> place(lanes, usable.get(target), count, blocking, endpoints, listener,
-                            provider));
+            int placed = deal(usable.size(), sets, target -> {
+                int endpoint = usable.get(target);
+                if (!place(lanes, endpoint, blocking, endpoints, listener, provider)) return false;
+                served[endpoint] = true;
+                return true;
+            });
+            spend(budget, card, placed);
+            moved += placed;
         }
         return moved;
     }
 
-    public static int setsPerOp(int budget, RecipeCardData card, int tier) {
-        long sets = budget;
+    // At least one set first
+    static int setsWithin(long[] budget, RecipeCardData card, boolean first) {
+        long sets = Integer.MAX_VALUE;
         for (RecipeCardData.Kind kind : RecipeCardData.Kind.values()) {
             long amount = card.amount(kind);
-            if (amount > 0) {
-                sets = Math.min(sets, Math.max(1, NodeUpgradeData.getOperationCap(kind.channel, tier) / amount));
-            }
+            if (amount > 0) sets = Math.min(sets, budget[kind.ordinal()] / amount);
         }
-        return (int) Math.max(1, sets);
+        return (int) (first ? Math.max(1, sets) : sets);
     }
 
-    static int deal(DistributionMode mode, int targets, int sets, SetMove move) {
-        return switch (mode) {
-            case ROUND_ROBIN -> (int) EvenSplit.deal(targets, sets, (target, limit) -> move.apply(target, (int) limit));
-            case PRIORITY_ROBIN -> firstTaker(targets, sets, move);
-            default -> inOrder(targets, sets, move);
-        };
+    static void spend(long[] budget, RecipeCardData card, int sets) {
+        for (RecipeCardData.Kind kind : RecipeCardData.Kind.values()) {
+            budget[kind.ordinal()] = Math.max(0, budget[kind.ordinal()] - sets * card.amount(kind));
+        }
+    }
+
+    static int deal(int targets, int sets, SetMove move) {
+        int placed = 0;
+        for (int target = 0; target < targets && placed < sets; target++) {
+            if (move.apply(target)) placed++;
+        }
+        return placed;
     }
 
     private static List<RecipeLane> lanes(Source source, RecipeCardData card, List<RecipeEndpoint> endpoints,
@@ -132,36 +143,34 @@ public final class RecipeSets {
         return lanes;
     }
 
-    private static List<Integer> usable(RecipeCardData card, List<RecipeEndpoint> endpoints) {
+    private static List<Integer> usable(RecipeCardData card, List<RecipeEndpoint> endpoints, boolean[] served) {
         Set<RecipeCardData.Kind> needs = kinds(List.of(card));
         List<Integer> usable = new ArrayList<>();
         for (int i = 0; i < endpoints.size(); i++) {
-            if (endpoints.get(i).serves(needs)) usable.add(i);
+            if (!served[i] && endpoints.get(i).serves(needs)) usable.add(i);
         }
         return usable;
     }
 
-    // All lanes or none
-    private static int place(List<RecipeLane> lanes, int target, int sets,
+    // One whole set or nothing
+    private static boolean place(List<RecipeLane> lanes, int target,
             @Nullable List<RecipeCardData.Ingredient> blockers, List<RecipeEndpoint> endpoints,
             @Nullable Listener listener, HolderLookup.Provider provider) {
-        if (blockers != null && holds(endpoints.get(target), blockers, provider)) return 0;
-        int fit = sets;
+        if (blockers != null && holds(endpoints.get(target), blockers, provider)) return false;
         for (RecipeLane lane : lanes) {
-            fit = Math.min(fit, lane.fit(target, fit));
-            if (fit == 0) return 0;
+            if (lane.fit(target, 1) == 0) return false;
         }
         for (int i = 0; i < lanes.size(); i++) {
-            if (lanes.get(i).move(target, fit)) continue;
+            if (lanes.get(i).move(target, 1)) continue;
             for (int done = i; done >= 0; done--) {
                 lanes.get(done).rollback(target);
             }
-            return 0;
+            return false;
         }
         for (RecipeLane lane : lanes) {
             lane.commit(target, listener);
         }
-        return fit;
+        return true;
     }
 
     private static boolean holds(RecipeEndpoint endpoint, List<RecipeCardData.Ingredient> blockers,
@@ -169,21 +178,5 @@ public final class RecipeSets {
         return endpoint.itemTargets().stream().anyMatch(to -> ItemLane.holds(to.handler(), blockers, provider))
                 || endpoint.fluidTargets().stream().anyMatch(to -> FluidLane.holds(to.handler(), blockers))
                 || endpoint.chemicalTargets().stream().anyMatch(to -> ChemicalLane.holds(to.handler(), blockers));
-    }
-
-    private static int firstTaker(int targets, int sets, SetMove move) {
-        for (int target = 0; target < targets; target++) {
-            int moved = move.apply(target, sets);
-            if (moved > 0) return moved;
-        }
-        return 0;
-    }
-
-    private static int inOrder(int targets, int sets, SetMove move) {
-        int left = sets;
-        for (int target = 0; target < targets && left > 0; target++) {
-            left -= move.apply(target, left);
-        }
-        return sets - left;
     }
 }
