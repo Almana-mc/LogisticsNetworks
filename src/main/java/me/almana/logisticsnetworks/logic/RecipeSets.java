@@ -17,12 +17,9 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.IntPredicate;
 
 public final class RecipeSets {
-
-    public interface SetMove {
-        boolean apply(int target);
-    }
 
     public interface Listener {
         void moved(int endpoint, FlowResource resource, long amount);
@@ -77,10 +74,12 @@ public final class RecipeSets {
         int moved = 0;
         for (RecipeCardData card : cards) {
             if (robin && moved > 0) break;
-            List<RecipeLane> lanes = lanes(source, card, endpoints, provider, cache);
             List<Integer> usable = usable(card, endpoints, served);
-            if (lanes.isEmpty() || usable.isEmpty()) continue;
+            if (usable.isEmpty()) continue;
             int sets = Math.min(setsWithin(budget, card, moved == 0), robin ? 1 : usable.size());
+            if (sets <= 0) continue;
+            List<RecipeLane> lanes = lanes(source, card, endpoints, provider, cache);
+            if (lanes.isEmpty()) continue;
             for (RecipeLane lane : lanes) {
                 sets = Math.min(sets, lane.available(sets));
             }
@@ -114,10 +113,10 @@ public final class RecipeSets {
         }
     }
 
-    static int deal(int targets, int sets, SetMove move) {
+    static int deal(int targets, int sets, IntPredicate move) {
         int placed = 0;
         for (int target = 0; target < targets && placed < sets; target++) {
-            if (move.apply(target)) placed++;
+            if (move.test(target)) placed++;
         }
         return placed;
     }
