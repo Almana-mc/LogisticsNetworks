@@ -84,8 +84,14 @@ final class RecipeChannel {
                 channel.getTelemetry().record(resource.type(), amount);
             }
         };
-        return RecipeSets.transfer(source, endpoints, cards, budget(channel, tier), channel.getDistributionMode(),
-                listener, level.registryAccess(), cache);
+        long[] budget = budget(channel, tier);
+        long[] full = budget.clone();
+        int sets = RecipeSets.transfer(source, endpoints, cards, budget, channel.getDistributionMode(), listener,
+                level.registryAccess(), cache);
+        for (RecipeCardData.Kind kind : RecipeCardData.Kind.values()) {
+            channel.setRecipeSpent(kind.channel, full[kind.ordinal()] - budget[kind.ordinal()]);
+        }
+        return sets;
     }
 
     private static long[] budget(ChannelData channel, int tier) {

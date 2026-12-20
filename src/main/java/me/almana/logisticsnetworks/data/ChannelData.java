@@ -80,6 +80,7 @@ public class ChannelData {
     private transient FluidResourceOrder.Cursor fluidResourceCursor;
     private final transient PriorityRobin.Cursor[] robinCursors = new PriorityRobin.Cursor[ChannelType.values().length];
     private transient PriorityRobin.Cursor recipeRobinCursor;
+    private final transient long[] recipeSpent = new long[ChannelType.values().length];
 
     private final ItemStack[] filterItems = new ItemStack[FILTER_SIZE];
     private final transient ChannelTelemetry telemetry = new ChannelTelemetry();
@@ -308,6 +309,16 @@ public class ChannelData {
         recipeRobinCursor = cursor;
     }
 
+    public void setRecipeSpent(ChannelType type, long amount) {
+        recipeSpent[type.ordinal()] = amount;
+    }
+
+    public long takeRecipeSpent(ChannelType type) {
+        long spent = recipeSpent[type.ordinal()];
+        recipeSpent[type.ordinal()] = 0;
+        return spent;
+    }
+
     public void setPriority(int priority) {
         this.priority = Math.max(-99, Math.min(99, priority));
     }
@@ -349,6 +360,7 @@ public class ChannelData {
         resetResourceRotation();
         Arrays.fill(robinCursors, null);
         recipeRobinCursor = null;
+        Arrays.fill(recipeSpent, 0);
         this.enabled = source.enabled;
         this.mode = source.mode;
         this.types = source.types;

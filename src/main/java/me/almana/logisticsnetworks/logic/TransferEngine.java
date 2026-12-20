@@ -290,6 +290,17 @@ public class TransferEngine {
                     continue;
 
                 int batch = NodeUpgradeData.effectiveBatch(channel, type, sourceTier);
+                if (cards) {
+                    long left = batch - channel.takeRecipeSpent(type);
+                    // Recipes used whole batch
+                    if (left <= 0) {
+                        sourceNode.setLastExecution(i, lane, gameTime);
+                        minWakeDelta = Math.min(minWakeDelta,
+                                cooldownRemaining(sourceNode, channel, i, lane, sourceTier, gameTime));
+                        continue;
+                    }
+                    batch = (int) left;
+                }
                 long result = switch (type) {
                     case ITEM -> transferItems(sourceNode, sourceLevel, channel, i, typed, batch, dimensionalCache,
                             capCache, telemetryActive);
