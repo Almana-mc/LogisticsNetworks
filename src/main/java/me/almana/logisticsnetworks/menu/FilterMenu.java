@@ -1069,7 +1069,8 @@ public class FilterMenu extends AbstractContainerMenu {
     }
 
     public boolean setItemFilterEntry(Player player, int slot, ItemStack stack) {
-        if (isSpecialMode || slot < 0 || slot >= slotCount || stack.isEmpty() || stack.is(ModTags.FILTERS))
+        if (isSpecialMode || slot < 0 || slot >= slotCount || stack.isEmpty() || stack.is(ModTags.FILTERS)
+                || RecipeCardItem.is(stack))
             return false;
 
         updateFilter(slot, s -> {

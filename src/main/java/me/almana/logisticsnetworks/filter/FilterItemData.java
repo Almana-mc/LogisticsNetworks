@@ -197,7 +197,7 @@ public final class FilterItemData {
     }
 
     public static boolean addItem(ItemStack filter, ItemStack item) {
-        if (!isFilterItem(filter) || item.isEmpty())
+        if (!isFilterItem(filter) || item.isEmpty() || RecipeCardItem.is(item))
             return false;
         ItemStack entry = entryCopy(item);
         int cap = getCapacity(filter);
