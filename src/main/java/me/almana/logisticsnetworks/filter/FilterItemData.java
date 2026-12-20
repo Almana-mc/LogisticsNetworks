@@ -12,7 +12,6 @@ import me.almana.logisticsnetworks.component.StackSnapshot;
 import me.almana.logisticsnetworks.data.IoSide;
 import me.almana.logisticsnetworks.integration.mekanism.MekanismCompat;
 import me.almana.logisticsnetworks.item.BaseFilterItem;
-import me.almana.logisticsnetworks.item.RecipeCardItem;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
@@ -178,20 +177,25 @@ public final class FilterItemData {
     public static boolean setEntry(ItemStack stack, int slot, ItemStack value) {
         return edit(stack, slot, entry -> value.isEmpty()
                 ? GeneralFilterEntry.empty(slot)
-                : (RecipeCardItem.is(value) ? GeneralFilterEntry.empty(slot) : entry)
+                : (RecipeCardData.isRecipe(value) ? GeneralFilterEntry.empty(slot) : entry)
                         .withItem(StackSnapshot.of(entryCopy(value))));
     }
 
     private static ItemStack entryCopy(ItemStack value) {
-        return RecipeCardItem.is(value) ? RecipeCardItem.stamp(value) : value.copyWithCount(1);
-    }
-
-    public static boolean refusesCard(ItemStack item) {
-        return RecipeCardItem.is(item) && RecipeCardData.of(item).sanitized().ingredients().isEmpty();
+        ItemStack copy = value.copyWithCount(1);
+        if (!RecipeCardData.isRecipe(copy))
+            return copy;
+        RecipeCardData data = RecipeCardData.of(copy).sanitized();
+        if (data.ingredients().isEmpty()) {
+            copy.remove(LogisticsDataComponents.RECIPE_CARD.get());
+        } else {
+            copy.set(LogisticsDataComponents.RECIPE_CARD.get(), data);
+        }
+        return copy;
     }
 
     public static boolean addItem(ItemStack filter, ItemStack item) {
-        if (!isFilterItem(filter) || item.isEmpty() || refusesCard(item))
+        if (!isFilterItem(filter) || item.isEmpty())
             return false;
         ItemStack entry = entryCopy(item);
         int cap = getCapacity(filter);
@@ -275,6 +279,14 @@ public final class FilterItemData {
         return false;
     }
 
+    public static boolean anyRecipeCard(ItemStack[] filters) {
+        for (ItemStack filter : filters) {
+            if (hasRecipeCard(filter))
+                return true;
+        }
+        return false;
+    }
+
     public static List<RecipeCardData> recipeCards(ItemStack filter) {
         return entries(filter).stream()
                 .filter(FilterItemData::isRecipeCard)
@@ -292,7 +304,7 @@ public final class FilterItemData {
     }
 
     private static boolean isRecipeCard(GeneralFilterEntry entry) {
-        return entry.item() != null && entry.item().item().value() instanceof RecipeCardItem;
+        return RecipeCardData.isRecipe(entry.item());
     }
 
     public static boolean containsItem(ItemStack filter, ItemStack candidate) {

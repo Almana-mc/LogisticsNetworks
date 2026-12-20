@@ -18,7 +18,6 @@ import me.almana.logisticsnetworks.integration.mekanism.MekanismCompat;
 import me.almana.logisticsnetworks.integration.sophisticated.SophisticatedCoreCompat;
 import me.almana.logisticsnetworks.integration.storage.DirectStorageHandlers;
 import me.almana.logisticsnetworks.integration.storage.DirectItemAccess;
-import me.almana.logisticsnetworks.item.RecipeCardItem;
 import me.almana.logisticsnetworks.logic.async.SnapshotItemHandler;
 import me.almana.logisticsnetworks.logic.async.ThreadGuard;
 import me.almana.logisticsnetworks.logic.async.TransferPlan;
@@ -258,7 +257,7 @@ public class TransferEngine {
                 gameTime = sourceLevel.getGameTime();
 
             int types = NodeUpgradeData.effectiveTypes(sourceNode, channel);
-            boolean cards = RecipeCardItem.anyIn(channel.getFilterItems());
+            boolean cards = FilterItemData.anyRecipeCard(channel.getFilterItems());
             if (cards) {
                 long delta = recipeLane(sourceNode, sourceLevel, channel, i, imports, sourceTier, gameTime,
                         dimensionalCache, capCache, telemetryActive);
@@ -557,7 +556,7 @@ public class TransferEngine {
                 || channel.getMode() != ChannelMode.EXPORT || !channel.hasType(ChannelType.ITEM)
                 || !canRunChannel(sourceNode, channel) || !CreateCompat.isResolved(sourceNode)
                 || !isRedstoneActive(sourceNode, channel.getRedstoneMode())
-                || RecipeCardItem.anyIn(channel.getFilterItems())) {
+                || FilterItemData.anyRecipeCard(channel.getFilterItems())) {
             return ItemResourceOrder.EMPTY;
         }
 

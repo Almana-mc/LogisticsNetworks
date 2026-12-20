@@ -10,7 +10,6 @@ import me.almana.logisticsnetworks.data.LogisticsNetwork;
 import me.almana.logisticsnetworks.entity.LogisticsNodeEntity;
 import me.almana.logisticsnetworks.filter.FilterItemData;
 import me.almana.logisticsnetworks.integration.create.CreateCompat;
-import me.almana.logisticsnetworks.item.RecipeCardItem;
 import me.almana.logisticsnetworks.logic.FilterLogic;
 import me.almana.logisticsnetworks.logic.TransferCapabilityCache;
 import me.almana.logisticsnetworks.logic.TransferEngine;
@@ -107,7 +106,7 @@ public final class Snapshots {
             if (channel.getMode() != ChannelMode.EXPORT || !channel.hasType(ChannelType.ITEM)) {
                 continue;
             }
-            if (RecipeCardItem.anyIn(channel.getFilterItems())) {
+            if (FilterItemData.anyRecipeCard(channel.getFilterItems())) {
                 continue;
             }
             if (!TransferEngine.canRunChannel(node, channel) || !CreateCompat.isResolved(node)) {

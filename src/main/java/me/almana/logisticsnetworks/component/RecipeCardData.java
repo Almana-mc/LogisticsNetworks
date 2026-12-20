@@ -7,6 +7,7 @@ import me.almana.logisticsnetworks.data.IoSide;
 import me.almana.logisticsnetworks.filter.FilterItemData;
 import me.almana.logisticsnetworks.filter.SlotExpressionUtil;
 import me.almana.logisticsnetworks.integration.mekanism.MekanismCompat;
+import me.almana.logisticsnetworks.item.RecipeCardItem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentPatch;
@@ -18,6 +19,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
+import org.jetbrains.annotations.Nullable;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -64,6 +66,19 @@ public record RecipeCardData(List<Ingredient> ingredients, Optional<StackSnapsho
 
     public static RecipeCardData of(ItemStack stack) {
         return stack.getOrDefault(LogisticsDataComponents.RECIPE_CARD.get(), EMPTY);
+    }
+
+    public static boolean isRecipe(ItemStack stack) {
+        return stack.has(LogisticsDataComponents.RECIPE_CARD.get()) && !(stack.getItem() instanceof RecipeCardItem);
+    }
+
+    // Patch lookup, no stack copy
+    public static boolean isRecipe(@Nullable StackSnapshot snapshot) {
+        if (snapshot == null || snapshot.item().value() instanceof RecipeCardItem) {
+            return false;
+        }
+        Optional<?> data = snapshot.components().get(LogisticsDataComponents.RECIPE_CARD.get());
+        return data != null && data.isPresent();
     }
 
     public long amount(Kind kind) {

@@ -2,7 +2,6 @@ package me.almana.logisticsnetworks.item;
 
 import me.almana.logisticsnetworks.component.LogisticsDataComponents;
 import me.almana.logisticsnetworks.component.RecipeCardData;
-import me.almana.logisticsnetworks.filter.FilterItemData;
 import me.almana.logisticsnetworks.menu.RecipeCardMenu;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -33,13 +32,6 @@ public class RecipeCardItem extends Item {
         RecipeCardData data = RecipeCardData.of(card).sanitized();
         if (!data.ingredients().isEmpty()) clean.set(LogisticsDataComponents.RECIPE_CARD.get(), data);
         return clean;
-    }
-
-    public static boolean anyIn(ItemStack[] filters) {
-        for (ItemStack filter : filters) {
-            if (FilterItemData.hasRecipeCard(filter)) return true;
-        }
-        return false;
     }
 
     @Override
