@@ -570,7 +570,7 @@ final class LnetEntryText {
         return entry.counts().stock() != 0 ? entry.counts().stock() : entry.counts().amount();
     }
 
-    static IoSide readSide(String key) throws IOException {
+    private static IoSide readSide(String key) throws IOException {
         for (IoSide side : IoSide.values()) {
             if (side.key().equals(key)) {
                 return side;
