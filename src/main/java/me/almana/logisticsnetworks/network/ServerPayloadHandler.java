@@ -481,6 +481,30 @@ public class ServerPayloadHandler {
         });
     }
 
+    public static void handleToggleNetworkFavorite(ToggleNetworkFavoritePayload payload,
+           IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (!(context.player() instanceof ServerPlayer player)) {
+                return;
+            }
+            if (!(player.containerMenu instanceof NodeMenu menu)) {
+                return;
+            }
+
+            NetworkRegistry registry = NetworkRegistry.get(player.serverLevel());
+            LogisticsNetwork network =  registry.getNetwork(payload.networkId());
+            if (network == null) {
+                return;
+            }
+            if (!NodeAccessPolicy.canAccess(network.getOwnerUuid(), player)) {
+                return;
+            }
+
+            registry.toggleFavorite(player.getUUID(), payload.networkId());
+            menu.sendNetworkListToClient(player);
+        });
+    }
+
     public static void handleUpdateServerRack(UpdateServerRackPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
             if (context.player() instanceof ServerPlayer player
