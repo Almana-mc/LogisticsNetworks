@@ -144,7 +144,7 @@ public class MassPlacementMenu extends AbstractContainerMenu {
             List<WrenchItem.MassPlacementBlockChoice> choices =
                     WrenchItem.getMassPlacementBlockChoices(player.level(), wrenchStack);
             if (choiceIndex >= 0 && choiceIndex < choices.size()) {
-                WrenchItem.setMassSelectedBlock(wrenchStack, choices.get(choiceIndex).blockId());
+                WrenchItem.toggleMassSelectedBlock(wrenchStack, choices.get(choiceIndex).blockId());
                 player.getInventory().setChanged();
                 refreshState();
                 sendBlockChoices();
@@ -182,7 +182,7 @@ public class MassPlacementMenu extends AbstractContainerMenu {
         NodeClipboardConfig clipboard = WrenchItem.getClipboard(wrenchStack, player.registryAccess());
         boolean clipboardPresent = clipboard != null && !clipboard.isEffectivelyEmpty();
         boolean clipboardValid = !clipboardPresent || clipboard.isStructurallyValid();
-        boolean hasBlockSelection = WrenchItem.getMassSelectedBlock(wrenchStack) != null;
+        boolean hasBlockSelection = !WrenchItem.getMassSelectedBlocks(wrenchStack).isEmpty();
 
         int upgradesRequired = clipboardPresent && clipboardValid ? clipboard.getTotalUpgradeCount() * nodeCount : 0;
         int filtersRequired = clipboardPresent && clipboardValid ? clipboard.getTotalFilterCount() * nodeCount : 0;
@@ -229,7 +229,7 @@ public class MassPlacementMenu extends AbstractContainerMenu {
             return false;
         }
 
-        if (WrenchItem.getMassSelectedBlock(wrenchStack) == null) {
+        if (WrenchItem.getMassSelectedBlocks(wrenchStack).isEmpty()) {
             player.displayClientMessage(
                     Component.translatable("message.logisticsnetworks.mass_placement.no_block_selected"), true);
             return false;

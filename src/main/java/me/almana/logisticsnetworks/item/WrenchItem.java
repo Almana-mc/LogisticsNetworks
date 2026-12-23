@@ -1031,7 +1031,7 @@ public class WrenchItem extends Item {
 
         setMassPlacement(stack, new WrenchMassPlacement(
                 Optional.of(new WrenchMassPlacement.Area(GlobalPos.of(dimension, pos), Optional.empty())),
-                Optional.empty(), List.of()));
+                List.of(), List.of()));
     }
 
     public static void setMassSelectionSecondCorner(ItemStack stack, BlockPos pos) {
@@ -1046,22 +1046,24 @@ public class WrenchItem extends Item {
         }
         setMassPlacement(stack, new WrenchMassPlacement(
                 Optional.of(new WrenchMassPlacement.Area(area.first(), Optional.of(pos))),
-                Optional.empty(), List.of()));
+                List.of(), List.of()));
     }
 
-    @Nullable
-    public static ResourceLocation getMassSelectedBlock(ItemStack stack) {
-        return getMassPlacement(stack).selectedBlock().orElse(null);
+    public static List<ResourceLocation> getMassSelectedBlocks(ItemStack stack) {
+        return getMassPlacement(stack).selectedBlocks();
     }
 
-    public static void setMassSelectedBlock(ItemStack stack, ResourceLocation blockId) {
+    public static void toggleMassSelectedBlock(ItemStack stack, ResourceLocation blockId) {
         if (stack.isEmpty() || !(stack.getItem() instanceof WrenchItem)) {
             return;
         }
 
         WrenchMassPlacement current = getMassPlacement(stack);
-        setMassPlacement(stack, new WrenchMassPlacement(
-                current.area(), Optional.ofNullable(blockId), current.selections()));
+        List<ResourceLocation> updated = new ArrayList<>(current.selectedBlocks());
+        if (!updated.remove(blockId)) {
+            updated.add(blockId);
+        }
+        setMassPlacement(stack, new WrenchMassPlacement(current.area(), updated, current.selections()));
     }
 
     public static List<MassPlacementBlockChoice> getMassPlacementBlockChoices(Level level, ItemStack stack) {
@@ -1070,7 +1072,7 @@ public class WrenchItem extends Item {
             return List.of();
         }
 
-        ResourceLocation selectedBlock = getMassSelectedBlock(stack);
+        List<ResourceLocation> selectedBlocks = getMassSelectedBlocks(stack);
         Map<Block, Integer> counts = new LinkedHashMap<>();
         BlockPos min = area.min();
         BlockPos max = area.max();
@@ -1099,20 +1101,22 @@ public class WrenchItem extends Item {
             }
             ItemStack displayStack = entry.getKey().asItem().getDefaultInstance();
             Component name = displayStack.isEmpty() ? Component.literal(blockId.toString()) : displayStack.getHoverName();
-            choices.add(new MassPlacementBlockChoice(blockId, name, entry.getValue(), blockId.equals(selectedBlock)));
+            choices.add(new MassPlacementBlockChoice(blockId, name, entry.getValue(), selectedBlocks.contains(blockId)));
         }
         return choices;
     }
 
     public static List<MassSelectionTarget> getMassPlacementTargets(Level level, ItemStack stack) {
         MassSelectionArea area = getMassSelectionArea(stack, level.dimension());
-        ResourceLocation selectedBlockId = getMassSelectedBlock(stack);
-        if (area == null || !area.isComplete() || selectedBlockId == null || area.volume() > MAX_MASS_SELECTIONS) {
+        if (area == null || !area.isComplete() || area.volume() > MAX_MASS_SELECTIONS) {
             return List.of();
         }
 
-        Block selectedBlock = BuiltInRegistries.BLOCK.getOptional(selectedBlockId).orElse(null);
-        if (selectedBlock == null) {
+        Set<Block> selectedBlocks = new HashSet<>();
+        for (ResourceLocation blockId : getMassSelectedBlocks(stack)) {
+            BuiltInRegistries.BLOCK.getOptional(blockId).ifPresent(selectedBlocks::add);
+        }
+        if (selectedBlocks.isEmpty()) {
             return List.of();
         }
 
@@ -1124,7 +1128,7 @@ public class WrenchItem extends Item {
             for (int z = min.getZ(); z <= max.getZ() && targets.size() < MAX_MASS_NODES; z++) {
                 for (int x = min.getX(); x <= max.getX() && targets.size() < MAX_MASS_NODES; x++) {
                     BlockPos pos = new BlockPos(x, y, z);
-                    if (level.getBlockState(pos).getBlock() != selectedBlock) {
+                    if (!selectedBlocks.contains(level.getBlockState(pos).getBlock())) {
                         continue;
                     }
                     if (NodePlacementHelper.validatePlacement(level, pos, false)
@@ -1170,7 +1174,7 @@ public class WrenchItem extends Item {
         List<GlobalPos> updated = current.selections().stream()
                 .filter(value -> !value.equals(selected))
                 .toList();
-        setMassPlacement(stack, new WrenchMassPlacement(current.area(), current.selectedBlock(), updated));
+        setMassPlacement(stack, new WrenchMassPlacement(current.area(), current.selectedBlocks(), updated));
         return true;
     }
 
@@ -1186,7 +1190,7 @@ public class WrenchItem extends Item {
         }
         List<GlobalPos> updated = new ArrayList<>(current.selections());
         updated.add(selected);
-        setMassPlacement(stack, new WrenchMassPlacement(current.area(), current.selectedBlock(), updated));
+        setMassPlacement(stack, new WrenchMassPlacement(current.area(), current.selectedBlocks(), updated));
         return true;
     }
 
@@ -1204,7 +1208,7 @@ public class WrenchItem extends Item {
         List<GlobalPos> updated = current.selections().stream()
                 .filter(value -> !removed.contains(value))
                 .toList();
-        setMassPlacement(stack, new WrenchMassPlacement(current.area(), current.selectedBlock(), updated));
+        setMassPlacement(stack, new WrenchMassPlacement(current.area(), current.selectedBlocks(), updated));
     }
 
     public static void clearMassSelections(ItemStack stack) {
