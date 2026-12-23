@@ -7,7 +7,6 @@ import me.almana.logisticsnetworks.data.IoSide;
 import me.almana.logisticsnetworks.filter.FilterItemData;
 import me.almana.logisticsnetworks.filter.SlotExpressionUtil;
 import me.almana.logisticsnetworks.integration.mekanism.MekanismCompat;
-import me.almana.logisticsnetworks.item.RecipeCardItem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentPatch;
@@ -69,12 +68,12 @@ public record RecipeCardData(List<Ingredient> ingredients, Optional<StackSnapsho
     }
 
     public static boolean isRecipe(ItemStack stack) {
-        return stack.has(LogisticsDataComponents.RECIPE_CARD.get()) && !(stack.getItem() instanceof RecipeCardItem);
+        return stack.has(LogisticsDataComponents.RECIPE_CARD.get());
     }
 
     // Patch lookup, no stack copy
     public static boolean isRecipe(@Nullable StackSnapshot snapshot) {
-        if (snapshot == null || snapshot.item().value() instanceof RecipeCardItem) {
+        if (snapshot == null) {
             return false;
         }
         Optional<?> data = snapshot.components().get(LogisticsDataComponents.RECIPE_CARD.get());
@@ -226,6 +225,10 @@ public record RecipeCardData(List<Ingredient> ingredients, Optional<StackSnapsho
             if (tag.isEmpty()) return icon().getHoverName();
             MutableComponent text = Component.literal("#" + tag.get().location());
             return BuiltInRegistries.ITEM.getTag(tag.get()).isPresent() ? text : text.withStyle(ChatFormatting.RED);
+        }
+
+        public String amountText() {
+            return kind() == Kind.ITEM ? count + "×" : count + " mB";
         }
 
         // Anchored item, then its tags

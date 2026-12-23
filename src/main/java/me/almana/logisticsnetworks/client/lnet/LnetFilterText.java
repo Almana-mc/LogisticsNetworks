@@ -71,10 +71,15 @@ final class LnetFilterText {
             checkSize();
         }
 
-        void dropCard(Consumer<String> skip) {
-            skip.accept("recipe dropped, recipe cards are retired, add the pattern to the filter instead");
-            droppedCard = true;
-            skippedKinds.addAll(EnumSet.allOf(ChannelType.class));
+        void addCard(String text, HolderLookup.Provider registries, Consumer<String> skip) throws IOException {
+            try {
+                entries.add(LnetRecipeText.cardEntry(LnetRecipeText.readCard(text, registries), entries.size()));
+            } catch (LnetEntryText.MissingMod e) {
+                skip.accept("recipe dropped, " + e.getMessage());
+                droppedCard = true;
+                skippedKinds.addAll(EnumSet.allOf(ChannelType.class));
+            }
+            checkSize();
         }
 
         boolean hasCard() {

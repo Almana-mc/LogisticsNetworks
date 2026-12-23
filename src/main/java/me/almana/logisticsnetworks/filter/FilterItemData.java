@@ -309,7 +309,7 @@ public final class FilterItemData {
         return RecipeCardData.isRecipe(entry.item());
     }
 
-    // Dead cards still gate recipes
+    // Blank cards still gate recipes
     private static boolean gatesRecipes(GeneralFilterEntry entry) {
         return isRecipeCard(entry) || entry.item() != null && entry.item().item().value() instanceof RecipeCardItem;
     }

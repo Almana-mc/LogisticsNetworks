@@ -145,7 +145,7 @@ final class LnetDocument {
             throw new IOException("expected a Channel line, got '" + line + "'");
         }
         if (line.startsWith("recipe:")) {
-            readRecipe();
+            readRecipe(line.substring("recipe:".length()).trim());
             return;
         }
         channel.recipeTarget = -1;
@@ -225,12 +225,12 @@ final class LnetDocument {
         node.upgrades.add(upgrade);
     }
 
-    private void readRecipe() throws IOException {
+    private void readRecipe(String body) throws IOException {
         if (channel.recipeTarget < 0) {
             channel.addFilter(LnetFilterText.FilterDraft.general(FilterSettings.DEFAULT));
             channel.recipeTarget = channel.filters.size() - 1;
         }
-        channel.filters.get(channel.recipeTarget).dropCard(this::skip);
+        channel.filters.get(channel.recipeTarget).addCard(body, registries, this::skip);
     }
 
     private void readRawFilter(String body) throws IOException {
