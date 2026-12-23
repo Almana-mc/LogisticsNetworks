@@ -7,7 +7,7 @@ navigation:
 
 # Mass Placement Mode
 
-The mode for building out large, repetitive setups in one action. You mark a rectangular area with two corners, choose which block type inside that area should receive nodes, then place configured nodes on every valid matching block.
+The mode for building out large, repetitive setups in one action. You mark a rectangular area with two corners, choose which block types inside that area should receive nodes, then place configured nodes on every valid matching block.
 
 Switch to Mass Placement with **Modifier Key 1 (default: Shift) + Mouse Wheel**. The HUD overlay shows the current wrench mode.
 
@@ -24,18 +24,18 @@ Use **Secondary Interaction (default: Right Click)** on a block to set the first
 
 Open the Mass Placement menu with **Modifier Key 1 + Secondary Interaction**. This works on blocks and in air, so you do not have to aim away from your build.
 
-Once two corners are selected, the menu lists block types inside the area that can accept a node. Pick the block type you want, such as chests, barrels, furnaces, or machines. Blocks without item, fluid, energy, chemical, or source capability are not shown.
+Once two corners are selected, the menu lists block types inside the area that can accept a node. Click each block type you want, such as chests, barrels, furnaces, or machines. Clicking a selected type again removes it, and any number of types can be selected at once. Blocks without item, fluid, energy, chemical, or source capability are not shown.
 
-Only the chosen block type receives nodes. Other blocks inside the green cuboid are ignored.
+Only the selected block types receive nodes. Other blocks inside the green cuboid are ignored.
 
 ## Placement Limits
 
-The area can be large, but a single placement run creates at most **2048 nodes**. If more than 2048 matching capability blocks exist, the menu count shows the cap and placement stops at 2048.
+The area can be large, but a single placement run creates at most **2048 nodes**. If more than 2048 matching capability blocks exist, the menu count shows the cap and placement stops at 2048. The cap covers all selected block types together.
 
 The menu shows:
 
 - Selected area size.
-- Nodes required for the chosen target block.
+- Nodes required for all selected target blocks together.
 - Required Logistics Node items.
 - Required filters and upgrades from the clipboard template.
 - Whether the placement can currently run.
@@ -62,7 +62,7 @@ Typical workflow:
 2. Give the template a label like `furnace_row`.
 3. Switch to Mass Placement and use Secondary Interaction on two corners around the build area.
 4. Use Modifier Key 1 + Secondary Interaction to open the menu.
-5. Choose the target block type.
+5. Click the target block types.
 6. Use Primary Interaction on **Place Nodes**.
 
 Every node that appears already has nine configured channels, the right filters, the right upgrades, and the shared label. Future edits to any one of them propagate to all the others automatically.
@@ -70,5 +70,5 @@ Every node that appears already has nine configured channels, the right filters,
 ## Good to Know
 
 - Mass Placement can place bare nodes without a clipboard template, but copied templates are what make it useful.
-- The in-menu **Clear** button wipes the selected area and target block without placing anything.
-- The target block choice is recalculated from the current world when the menu opens, so broken or replaced blocks are handled before placement.
+- The in-menu **Clear** button wipes the selected area and target blocks without placing anything.
+- The target block list is recalculated from the current world when the menu opens, so broken or replaced blocks are handled before placement.
