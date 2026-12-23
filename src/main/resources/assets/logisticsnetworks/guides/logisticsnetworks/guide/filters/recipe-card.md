@@ -49,4 +49,4 @@ A filter can hold patterns and normal entries together. Recipe sets go first, th
 
 ## Recipe Cards
 
-Recipe Cards are no longer used. An old card in a filter sends no recipes, and the channel only moves its loose filter entries. Click the card's cell with an empty hand to remove it, then add the matching pattern.
+Recipe Cards can no longer be crafted or added to filters. Cards already in a filter keep working like pattern entries: they send their recipe, and Ctrl+click opens the same editor. To replace one, click its cell with an empty hand and add the matching pattern.
