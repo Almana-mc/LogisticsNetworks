@@ -15,6 +15,19 @@ public record NetworkProblem(Tab tab, UUID nodeId, Optional<GlobalPos> pos, Comp
 
     public enum Tab { PROBLEM, WAITING, UNLOADED }
 
+    // Item names carry own colors
+    public enum Mark {
+        BAD, GOOD, TAG, NAME, POS;
+
+        public Component on(Component text) {
+            return Component.empty().append(text).withStyle(style -> style.withInsertion(name()));
+        }
+
+        public Component on(String text) {
+            return on(Component.literal(text));
+        }
+    }
+
     public static final StreamCodec<RegistryFriendlyByteBuf, NetworkProblem> STREAM_CODEC =
             StreamCodec.of(NetworkProblem::write, NetworkProblem::read);
 

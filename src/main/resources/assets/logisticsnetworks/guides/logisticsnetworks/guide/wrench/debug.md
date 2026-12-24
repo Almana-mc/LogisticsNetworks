@@ -21,6 +21,10 @@ The scan is spread over several ticks, so large networks do not freeze the game.
 
 Each entry shows the block, the node's label, its coordinates and dimension, then the channel number and the reason. Nodes that work are not listed. Press **Rescan** after fixing something.
 
+Wrong settings are red and settings that work are green. Tags and coordinates have their own colors.
+
+Press **Copy** to copy the open tab as Markdown, ready to paste into Discord. Wrong settings get a cross and working ones a check mark.
+
 ## Good to Know
 
 - A sender counts as working when at least one receiver can take something from it. A channel with several resources counts as working when one of them can move.

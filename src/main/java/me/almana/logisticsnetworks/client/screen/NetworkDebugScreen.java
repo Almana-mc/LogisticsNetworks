@@ -4,9 +4,11 @@ import me.almana.logisticsnetworks.client.theme.Theme;
 import me.almana.logisticsnetworks.client.theme.ThemePaint;
 import me.almana.logisticsnetworks.client.theme.ThemeState;
 import me.almana.logisticsnetworks.data.NetworkProblem;
+import me.almana.logisticsnetworks.data.NetworkProblem.Mark;
 import me.almana.logisticsnetworks.data.NetworkProblem.Tab;
 import me.almana.logisticsnetworks.network.NetworkScanActionPayload;
 import me.almana.logisticsnetworks.network.SyncNetworkScanPayload;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -29,6 +31,7 @@ public final class NetworkDebugScreen extends Screen {
     private static final int BUTTON_H = 14;
     private static final int LINE = 10;
     private static final int LIST_Y = 60;
+    private static final int COPIED_MS = 1500;
 
     private record Row(FormattedCharSequence text, int indent, boolean header) {
     }
@@ -44,6 +47,7 @@ public final class NetworkDebugScreen extends Screen {
     private int loaded;
     private int unloaded;
     private int scroll;
+    private long copiedAt = -COPIED_MS;
     private int x;
     private int y;
     private int w;
@@ -108,30 +112,45 @@ public final class NetworkDebugScreen extends Screen {
             counts[each.ordinal()] = problems.stream().filter(problem -> problem.tab() == each)
                     .map(NetworkProblem::nodeId).distinct().count();
         }
-        Map<UUID, List<NetworkProblem>> byNode = new LinkedHashMap<>();
-        for (NetworkProblem problem : problems) {
-            if (problem.tab() == tab) byNode.computeIfAbsent(problem.nodeId(), id -> new ArrayList<>()).add(problem);
-        }
-        for (List<NetworkProblem> group : byNode.values()) {
+        for (List<NetworkProblem> group : shown().values()) {
             addRows(header(group.getFirst()), 0, true);
             group.forEach(problem -> addRows(line(problem), 8, false));
         }
         scroll = Math.clamp(scroll, 0, maxScroll());
     }
 
+    private Map<UUID, List<NetworkProblem>> shown() {
+        Map<UUID, List<NetworkProblem>> byNode = new LinkedHashMap<>();
+        for (NetworkProblem problem : problems) {
+            if (problem.tab() == tab) byNode.computeIfAbsent(problem.nodeId(), id -> new ArrayList<>()).add(problem);
+        }
+        return byNode;
+    }
+
+    private String markdown() {
+        StringBuilder out = new StringBuilder("### ").append(DebugText.escape(heading()))
+                .append(" · ").append(tabLabel(tab)).append('\n');
+        for (List<NetworkProblem> group : shown().values()) {
+            out.append(DebugText.markdown(header(group.getFirst()))).append('\n');
+            group.forEach(problem -> out.append("- ").append(DebugText.markdown(line(problem))).append('\n'));
+        }
+        return out.toString();
+    }
+
     private void addRows(Component text, int indent, boolean header) {
-        for (FormattedCharSequence part : font.split(text, w - 2 * PAD - indent - 10)) {
+        for (FormattedCharSequence part : font.split(DebugText.themed(text, ThemeState.active()), w - 2 * PAD - indent - 10)) {
             rows.add(new Row(part, indent, header));
         }
     }
 
     private static Component header(NetworkProblem problem) {
-        MutableComponent text = problem.block().copy();
-        if (!problem.label().isEmpty()) text.append(" \"" + problem.label() + "\"");
+        MutableComponent name = problem.block().copy();
+        if (!problem.label().isEmpty()) name.append(" \"" + problem.label() + "\"");
+        MutableComponent text = Component.empty().append(Mark.NAME.on(name));
         problem.pos().ifPresent(pos -> {
             BlockPos at = pos.pos();
-            text.append("  " + at.getX() + ", " + at.getY() + ", " + at.getZ() + "  "
-                    + pos.dimension().location().getPath());
+            text.append("  ").append(Mark.POS.on(at.getX() + ", " + at.getY() + ", " + at.getZ()))
+                    .append("  " + pos.dimension().location().getPath());
         });
         return text;
     }
@@ -147,20 +166,26 @@ public final class NetworkDebugScreen extends Screen {
         Theme t = ThemeState.active();
         g.fill(0, 0, width, height, t.bg());
         ThemePaint.window(g, x, y, w, h, t);
-        String name = font.plainSubstrByWidth(title.getString() + ": " + networkName, w - 3 * PAD - BUTTON_W);
+        String name = font.plainSubstrByWidth(heading(), copyX() - x - 2 * PAD);
         g.drawString(font, name, x + PAD, y + PAD + 3, t.accent(), false);
-        String rescan = Component.translatable("gui.logisticsnetworks.debug.rescan").getString();
-        if (finished) {
-            ThemePaint.button(g, font, rescanX(), y + PAD, BUTTON_W, BUTTON_H, rescan,
-                    ColorPicker.inRect(mouseX, mouseY, rescanX(), y + PAD, BUTTON_W, BUTTON_H), t);
-        } else {
-            ThemePaint.ghostButton(g, font, rescanX(), y + PAD, BUTTON_W, BUTTON_H, rescan, false, t);
-        }
+        renderButton(g, t, copyX(), Util.getMillis() - copiedAt < COPIED_MS ? "copied" : "copy", canCopy(),
+                mouseX, mouseY);
+        renderButton(g, t, rescanX(), "rescan", finished, mouseX, mouseY);
         renderProgress(g, t);
         for (Tab each : Tab.values()) {
             renderTab(g, t, each, mouseX, mouseY);
         }
         renderList(g, t);
+    }
+
+    private void renderButton(GuiGraphics g, Theme t, int bx, String key, boolean enabled, int mouseX, int mouseY) {
+        String label = Component.translatable("gui.logisticsnetworks.debug." + key).getString();
+        if (enabled) {
+            ThemePaint.button(g, font, bx, y + PAD, BUTTON_W, BUTTON_H, label,
+                    ColorPicker.inRect(mouseX, mouseY, bx, y + PAD, BUTTON_W, BUTTON_H), t);
+        } else {
+            ThemePaint.ghostButton(g, font, bx, y + PAD, BUTTON_W, BUTTON_H, label, false, t);
+        }
     }
 
     private void renderProgress(GuiGraphics g, Theme t) {
@@ -175,8 +200,7 @@ public final class NetworkDebugScreen extends Screen {
     }
 
     private void renderTab(GuiGraphics g, Theme t, Tab each, int mouseX, int mouseY) {
-        String label = Component.translatable("gui.logisticsnetworks.debug.tab."
-                + each.name().toLowerCase(Locale.ROOT), counts[each.ordinal()]).getString();
+        String label = tabLabel(each);
         int tx = tabX(each);
         ThemePaint.button(g, font, tx, y + 41, tabW(), BUTTON_H, label,
                 each == tab || ColorPicker.inRect(mouseX, mouseY, tx, y + 41, tabW(), BUTTON_H), t);
@@ -205,6 +229,23 @@ public final class NetworkDebugScreen extends Screen {
             int thumbY = top + 1 + (track - thumb) * scroll / maxScroll();
             g.fill(x + w - PAD - 3, thumbY, x + w - PAD - 1, thumbY + thumb, t.borderStrong());
         }
+    }
+
+    private String heading() {
+        return title.getString() + ": " + networkName;
+    }
+
+    private String tabLabel(Tab each) {
+        return Component.translatable("gui.logisticsnetworks.debug.tab."
+                + each.name().toLowerCase(Locale.ROOT), counts[each.ordinal()]).getString();
+    }
+
+    private boolean canCopy() {
+        return finished && !rows.isEmpty();
+    }
+
+    private int copyX() {
+        return rescanX() - BUTTON_W - 4;
     }
 
     private int rescanX() {
@@ -239,6 +280,12 @@ public final class NetworkDebugScreen extends Screen {
         if (finished && ColorPicker.inRect(mouseX, mouseY, rescanX(), y + PAD, BUTTON_W, BUTTON_H)) {
             ClickSound.play();
             PacketDistributor.sendToServer(new NetworkScanActionPayload(true));
+            return true;
+        }
+        if (canCopy() && ColorPicker.inRect(mouseX, mouseY, copyX(), y + PAD, BUTTON_W, BUTTON_H)) {
+            ClickSound.play();
+            minecraft.keyboardHandler.setClipboard(markdown());
+            copiedAt = Util.getMillis();
             return true;
         }
         for (Tab each : Tab.values()) {

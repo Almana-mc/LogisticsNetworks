@@ -4,6 +4,7 @@ import me.almana.logisticsnetworks.component.RecipeCardData;
 import me.almana.logisticsnetworks.data.ChannelType;
 import me.almana.logisticsnetworks.data.FilterMode;
 import me.almana.logisticsnetworks.data.IoSide;
+import me.almana.logisticsnetworks.data.NetworkProblem.Mark;
 import me.almana.logisticsnetworks.data.NetworkProblem.Tab;
 import me.almana.logisticsnetworks.data.RedstoneMode;
 import me.almana.logisticsnetworks.filter.FilterItemData;
@@ -96,8 +97,8 @@ final class LaneReport implements BooleanSupplier {
         if (lane.types == 0) {
             int chosen = lane.channel.getTypes();
             if (chosen == 0) problem("type.none");
-            else if (lane.node.isMountedOnCreate()) problem("type.mounted", NetworkScan.types(chosen));
-            else problem("type.upgrade", NetworkScan.types(chosen));
+            else if (lane.node.isMountedOnCreate()) problem("type.mounted", types(Mark.BAD, chosen));
+            else problem("type.upgrade", types(Mark.BAD, chosen));
         } else if (!TransferEngine.canRunChannel(lane.node, lane.channel)) {
             problem("redstone.mounted");
         } else if (!CreateCompat.isResolved(lane.node)) {
@@ -105,7 +106,8 @@ final class LaneReport implements BooleanSupplier {
         } else if (!ScanLane.loaded(lane.node, ScanLane.NEIGHBOR_READS)) {
             waiting("edge");
         } else if (!lane.powered()) {
-            waiting(lane.channel.getRedstoneMode() == RedstoneMode.HIGH ? "redstone.high" : "redstone.low");
+            String mode = lane.channel.getRedstoneMode() == RedstoneMode.HIGH ? "high" : "low";
+            waiting("redstone." + mode, Mark.NAME.on(Component.translatable("gui.logisticsnetworks.redstone_mode." + mode)));
         } else {
             return false;
         }
@@ -129,7 +131,7 @@ final class LaneReport implements BooleanSupplier {
         }
         List<IoSide> faces = StorageContents.faces(face -> opens(lane.types, face));
         if (!faces.isEmpty()) {
-            problem("side.storage", sideName(side), NetworkScan.types(lane.types), sides(faces));
+            problem("side.storage", chosenSide(), types(Mark.NAME, lane.types), sides(faces));
             return false;
         }
         int other = 0;
@@ -137,17 +139,16 @@ final class LaneReport implements BooleanSupplier {
             if (opens(type.bit(), IoSide.ALL)) other |= type.bit();
         }
         if (other == 0) problem("type.no_storage");
-        else problem("type.wrong", NetworkScan.types(lane.types), NetworkScan.types(other));
+        else problem("type.wrong", types(Mark.BAD, lane.types), types(Mark.GOOD, other));
         return false;
     }
 
     private boolean hasContents() {
-        IoSide side = lane.channel.getIoSide();
         if (!lane.extractable) {
             List<IoSide> faces = StorageContents.faces(face -> ChannelType.listOf(lane.types).stream()
                     .anyMatch(type -> StorageContents.hasOutput(
                             StorageContents.open(lane.node, type, face, true, true, scan.caps))));
-            if (!faces.isEmpty()) problem("side.pull", sideName(side), sides(faces));
+            if (!faces.isEmpty()) problem("side.pull", chosenSide(), sides(faces));
             else if (lane.stored) waiting("pull_blocked");
             else waiting(emptyReason());
             return false;
@@ -189,8 +190,8 @@ final class LaneReport implements BooleanSupplier {
             off |= locked;
             if (missing.isEmpty()) missing = needs;
         }
-        if (missing.isEmpty()) problem("recipe.kind", NetworkScan.types(off));
-        else waiting("recipe.missing", FilterReason.join(missing));
+        if (missing.isEmpty()) problem("recipe.kind", types(Mark.BAD, off));
+        else waiting("recipe.missing", Mark.BAD.on(FilterReason.join(missing)));
         return true;
     }
 
@@ -230,7 +231,8 @@ final class LaneReport implements BooleanSupplier {
         else if (far != null) problem("partner.dimension" + role, scan.hidden(far) ? at(far)
                 : Component.empty().append(at(far)).append(", " + far.level().dimension().location().getPath()));
         else if (other != null) mismatch(other);
-        else if (disabled != null) problem("partner.disabled" + role, at(disabled));
+        else if (disabled != null) problem("partner.disabled" + role, at(disabled),
+                Mark.BAD.on(Component.translatable("gui.logisticsnetworks.node.value.disabled")));
         else if (scan.missesPartners(lane)) problem("partner.none_loaded" + role, lane.index);
         else problem("partner.none" + role, lane.index);
         return false;
@@ -240,9 +242,9 @@ final class LaneReport implements BooleanSupplier {
         int chosen = other.channel.getTypes();
         // Same type, upgrade missing
         if ((chosen & lane.types) != 0) {
-            problem("partner.upgrade" + role, at(other), NetworkScan.types(chosen & lane.types));
+            problem("partner.upgrade" + role, at(other), types(Mark.BAD, chosen & lane.types));
         } else {
-            problem("partner.type" + role, at(other), NetworkScan.types(chosen), NetworkScan.types(lane.types));
+            problem("partner.type" + role, at(other), types(Mark.BAD, chosen), types(Mark.GOOD, lane.types));
         }
     }
 
@@ -321,7 +323,7 @@ final class LaneReport implements BooleanSupplier {
         if (sameBlock) {
             settle(Tab.PROBLEM, NetworkScan.text("same_block"));
         } else if (lane.sends()) {
-            settle(Tab.PROBLEM, NetworkScan.text("partner.nothing", NetworkScan.types(ChannelType.maskOf(
+            settle(Tab.PROBLEM, NetworkScan.text("partner.nothing", types(Mark.BAD, ChannelType.maskOf(
                     lane.allowed.stream().map(Held::type).toList()))));
         } else {
             waiting("senders_empty");
@@ -350,8 +352,8 @@ final class LaneReport implements BooleanSupplier {
                 || passed.stream().anyMatch(held -> StorageContents.fits(lane, held, scan.caps));
         List<IoSide> faces = vague ? List.of() : StorageContents.faces(face -> passed.stream()
                 .anyMatch(held -> StorageContents.accepts(lane, face, held, scan.caps)));
-        if (faces.isEmpty()) waiting("full", FilterReason.join(passedNames));
-        else settle(Tab.PROBLEM, NetworkScan.text("side.push", sideName(lane.channel.getIoSide()), sides(faces)));
+        if (faces.isEmpty()) waiting("full", Mark.NAME.on(FilterReason.join(passedNames)));
+        else settle(Tab.PROBLEM, NetworkScan.text("side.push", chosenSide(), sides(faces)));
     }
 
     // Sender slot means nothing here
@@ -362,7 +364,15 @@ final class LaneReport implements BooleanSupplier {
     private Component at(ScanLane partner) {
         if (scan.hidden(partner)) return NetworkScan.text("linked.node");
         BlockPos pos = partner.node.getAttachedPos();
-        return Component.literal(pos.getX() + ", " + pos.getY() + ", " + pos.getZ());
+        return Mark.POS.on(pos.getX() + ", " + pos.getY() + ", " + pos.getZ());
+    }
+
+    private static Component types(Mark mark, int mask) {
+        return mark.on(NetworkScan.types(mask));
+    }
+
+    private Component chosenSide() {
+        return Mark.BAD.on(sideName(lane.channel.getIoSide()));
     }
 
     private static Component sideName(IoSide side) {
@@ -370,7 +380,7 @@ final class LaneReport implements BooleanSupplier {
     }
 
     private static Component sides(List<IoSide> sides) {
-        return ComponentUtils.formatList(
-                sides.stream().map(LaneReport::sideName).toList(), Component.literal(", "));
+        return Mark.GOOD.on(ComponentUtils.formatList(
+                sides.stream().map(LaneReport::sideName).toList(), Component.literal(", ")));
     }
 }

@@ -5,6 +5,7 @@ import me.almana.logisticsnetworks.component.NbtCriterion;
 import me.almana.logisticsnetworks.component.RecipeCardData;
 import me.almana.logisticsnetworks.data.FilterMode;
 import me.almana.logisticsnetworks.data.FlowResource;
+import me.almana.logisticsnetworks.data.NetworkProblem.Mark;
 import me.almana.logisticsnetworks.filter.CandidateComponents;
 import me.almana.logisticsnetworks.filter.FilterItemData;
 import me.almana.logisticsnetworks.filter.FilterTargetType;
@@ -39,7 +40,8 @@ final class FilterReason {
             HolderLookup.Provider provider) {
         MutableComponent rule = rule(filters, mode, held, provider);
         return rule != null ? rule
-                : text("no_match", join(wanted(filters)), join(held.stream().map(Held::name).toList()));
+                : text("no_match", Mark.NAME.on(join(wanted(filters))),
+                        Mark.NAME.on(join(held.stream().map(Held::name).toList())));
     }
 
     // Null means plain mismatch
@@ -49,25 +51,37 @@ final class FilterReason {
         for (int slot = 0; slot < filters.length; slot++) {
             for (Held sample : held) {
                 String broken = brokenRule(filters[slot], sample, provider);
-                if (broken != null) return text(broken, slot + 1, sample.name());
+                if (broken == null) continue;
+                Component name = Mark.NAME.on(sample.name());
+                return broken.equals("slots") ? text(broken, slot + 1, name)
+                        : text("rule", slot + 1, Mark.BAD.on(text(broken)), name);
             }
         }
         Held first = held.getFirst();
-        if (mode == FilterMode.MATCH_ALL && passes(filters, first, provider)) return text("match_all", first.name());
+        Component name = Mark.NAME.on(first.name());
+        if (mode == FilterMode.MATCH_ALL && passes(filters, first, provider)) {
+            return text("match_all", Mark.BAD.on(setting("nbt.match_all")), name,
+                    Mark.GOOD.on(setting("nbt.match_any")));
+        }
         for (int slot = 0; slot < filters.length; slot++) {
             if (blacklists(filters[slot]) && !passes(new ItemStack[] { filters[slot] }, first, provider)) {
-                return text("blacklist", slot + 1, first.name());
+                return text("blacklist", slot + 1, Mark.BAD.on(setting("mode.blacklist")), name,
+                        Mark.GOOD.on(setting("mode.whitelist")));
             }
         }
         for (int slot = 0; slot < filters.length && first.resource() instanceof FlowResource.Item; slot++) {
             String tag = blacklists(filters[slot]) ? null : emptyTag(filters[slot]);
-            if (tag != null) return text("empty_tag", slot + 1, "#" + tag);
+            if (tag != null) return text("empty_tag", slot + 1, Mark.TAG.on("#" + tag));
         }
         return null;
     }
 
     static MutableComponent text(String key, Object... args) {
         return Component.translatable("gui.logisticsnetworks.debug.filter." + key, args);
+    }
+
+    private static Component setting(String key) {
+        return Component.translatable("gui.logisticsnetworks.filter." + key);
     }
 
     static Component join(List<Component> names) {
@@ -183,7 +197,7 @@ final class FilterReason {
     private static List<Component> wanted(ItemStack[] filters) {
         List<Component> names = new ArrayList<>();
         for (ItemStack filter : filters) {
-            ModFilterData.getModFilters(filter).forEach(mod -> names.add(Component.literal("@" + mod)));
+            ModFilterData.getModFilters(filter).forEach(mod -> names.add(Mark.TAG.on("@" + mod)));
             String expression = NameFilterData.getNameFilter(filter);
             if (!expression.isEmpty()) names.add(Component.literal("\"" + expression + "\""));
             if (!FilterItemData.isFilterItem(filter)) continue;
@@ -199,14 +213,13 @@ final class FilterReason {
     private static Component entryName(ItemStack filter, int slot) {
         if (isRecipeEntry(filter, slot)) return null;
         String tag = FilterItemData.getEntryTag(filter, slot);
-        if (tag != null) return Component.literal("#" + tag);
+        if (tag != null) return Mark.TAG.on("#" + tag);
         ItemStack item = FilterItemData.getEntry(filter, slot);
         if (!item.isEmpty()) return item.getHoverName();
         var fluid = FilterItemData.getFluidEntry(filter, slot);
         if (!fluid.isEmpty()) return fluid.getHoverName();
         String chemical = FilterItemData.getChemicalEntry(filter, slot);
         if (chemical != null) return Component.literal(chemical);
-        return FilterItemData.isNbtOnlySlot(filter, slot)
-                ? Component.translatable("gui.logisticsnetworks.debug.filter.nbt_entry") : null;
+        return FilterItemData.isNbtOnlySlot(filter, slot) ? text("nbt") : null;
     }
 }
