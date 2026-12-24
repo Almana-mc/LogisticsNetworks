@@ -8,12 +8,14 @@ import me.almana.logisticsnetworks.data.graph.GraphPosition;
 import me.almana.logisticsnetworks.entity.LogisticsNodeEntity;
 import me.almana.logisticsnetworks.logic.TransferEngine;
 import me.almana.logisticsnetworks.upgrade.NodeUpgradeData;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -47,7 +49,10 @@ public class LogisticsNetwork {
                     .forGetter(network -> network.graphPositions),
             ComponentCodecs.lenientList(labelTemplate("label", "template"))
                     .lenientOptionalFieldOf("label_templates", List.of())
-                    .forGetter(LogisticsNetwork::templateEntries)
+                    .forGetter(LogisticsNetwork::templateEntries),
+            Codec.unboundedMap(UUIDUtil.STRING_CODEC, GlobalPos.CODEC)
+                    .lenientOptionalFieldOf("node_positions", Map.of())
+                    .forGetter(network -> network.lastPositions)
     ).apply(instance, LogisticsNetwork::decoded));
     static final Codec<LogisticsNetwork> LEGACY_CODEC = RecordCodecBuilder.create(instance -> instance.group(
             UUIDUtil.CODEC.fieldOf("Id").forGetter(LogisticsNetwork::getId),
@@ -69,7 +74,8 @@ public class LogisticsNetwork {
             ComponentCodecs.lenientList(labelTemplate("Label", "Template"))
                     .lenientOptionalFieldOf("LabelTemplates", List.of())
                     .forGetter(LogisticsNetwork::templateEntries)
-    ).apply(instance, LogisticsNetwork::decoded));
+    ).apply(instance, (id, name, sleeping, color, createdAt, owner, nodes, channels, graph, templates) ->
+            decoded(id, name, sleeping, color, createdAt, owner, nodes, channels, graph, templates, Map.of())));
     public static final Codec<LogisticsNetwork> CODEC = Codec.withAlternative(CURRENT_CODEC, LEGACY_CODEC);
 
     private final UUID id;
@@ -79,6 +85,7 @@ public class LogisticsNetwork {
     private long createdAt = System.currentTimeMillis();
     private final Set<UUID> nodeUuids = new HashSet<>();
     private final Map<String, GraphPosition> graphPositions = new HashMap<>();
+    private final Map<UUID, GlobalPos> lastPositions = new HashMap<>();
     private final Map<String, LabelUpgradeTemplate> labelTemplates = new HashMap<>();
     private boolean sleeping = true;
 
@@ -138,7 +145,7 @@ public class LogisticsNetwork {
     private static LogisticsNetwork decoded(UUID id, Optional<String> name, boolean sleeping,
             Optional<Integer> color, long createdAt, Optional<UUID> owner, List<UUID> nodes,
             List<String> channelNames, Map<String, GraphPosition> graphPositions,
-            List<Pair<String, LabelUpgradeTemplate>> templates) {
+            List<Pair<String, LabelUpgradeTemplate>> templates, Map<UUID, GlobalPos> lastPositions) {
         LogisticsNetwork network = new LogisticsNetwork(id);
         name.ifPresent(network::setName);
         network.sleeping = sleeping;
@@ -155,6 +162,7 @@ public class LogisticsNetwork {
             }
         });
         templates.forEach(entry -> network.setLabelTemplate(entry.getFirst(), entry.getSecond()));
+        lastPositions.forEach(network::rememberPosition);
         return network;
     }
 
@@ -187,7 +195,17 @@ public class LogisticsNetwork {
     public void removeNode(UUID nodeUuid) {
         nodeUuids.remove(nodeUuid);
         graphPositions.remove("node:" + nodeUuid);
+        lastPositions.remove(nodeUuid);
         markCacheDirty();
+    }
+
+    public boolean rememberPosition(UUID nodeId, GlobalPos pos) {
+        return nodeUuids.contains(nodeId) && !pos.equals(lastPositions.put(nodeId, pos));
+    }
+
+    @Nullable
+    public GlobalPos getLastPosition(UUID nodeId) {
+        return lastPositions.get(nodeId);
     }
 
     public Map<String, GraphPosition> getGraphPositions() {
@@ -461,6 +479,9 @@ public class LogisticsNetwork {
             }
 
             nodeDimensions.put(nodeId, node.level().dimension());
+            if (rememberPosition(nodeId, GlobalPos.of(node.level().dimension(), node.getAttachedPos()))) {
+                registry.setDirty();
+            }
             dimensionalCache.put(nodeId, NodeUpgradeData.hasDimensionalUpgrade(node));
             tierCache.put(nodeId, NodeUpgradeData.getUpgradeTier(node));
 

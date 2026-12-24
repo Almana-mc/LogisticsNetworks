@@ -117,7 +117,8 @@ public class WrenchItem extends Item {
     public enum Mode {
         WRENCH("wrench"),
         COPY_PASTE("copy_paste"),
-        MASS_PLACEMENT("mass_placement");
+        MASS_PLACEMENT("mass_placement"),
+        DEBUG("debug");
 
         public static final Codec<Mode> CODEC = Codec.STRING.xmap(Mode::fromId, Mode::id);
 
@@ -132,19 +133,11 @@ public class WrenchItem extends Item {
         }
 
         public Mode next() {
-            return switch (this) {
-                case WRENCH -> COPY_PASTE;
-                case COPY_PASTE -> MASS_PLACEMENT;
-                case MASS_PLACEMENT -> WRENCH;
-            };
+            return values()[(ordinal() + 1) % values().length];
         }
 
         public Mode previous() {
-            return switch (this) {
-                case WRENCH -> MASS_PLACEMENT;
-                case COPY_PASTE -> WRENCH;
-                case MASS_PLACEMENT -> COPY_PASTE;
-            };
+            return values()[(ordinal() + values().length - 1) % values().length];
         }
 
         public static Mode fromId(String id) {
@@ -168,7 +161,7 @@ public class WrenchItem extends Item {
     public InteractionResult useOn(UseOnContext context) {
         return switch (getMode(context.getItemInHand())) {
             case WRENCH -> useOnWrenchMode(context);
-            case COPY_PASTE -> useOnCopyPasteMode(context);
+            case COPY_PASTE, DEBUG -> useOnCopyPasteMode(context);
             case MASS_PLACEMENT -> useOnMassPlacementMode(context);
         };
     }
@@ -624,7 +617,7 @@ public class WrenchItem extends Item {
             player.displayClientMessage(Component.translatable("message.logisticsnetworks.not_owner"), true);
             return InteractionResult.FAIL;
         }
-        if (node.getOwnerUUID() == null) {
+        if (node.getOwnerUUID() == null && getMode(wrenchStack) != Mode.DEBUG) {
             node.setOwnerUUID(player.getUUID());
         }
         return switch (getMode(wrenchStack)) {
@@ -635,7 +628,20 @@ public class WrenchItem extends Item {
                     ? pasteToNode(node, player, wrenchStack)
                     : copyFromNode(node, player, wrenchStack);
             case MASS_PLACEMENT -> InteractionResult.CONSUME;
+            case DEBUG -> startDebugScan(node, player);
         };
+    }
+
+    private InteractionResult startDebugScan(LogisticsNodeEntity node, Player player) {
+        if (player instanceof ServerPlayer serverPlayer) {
+            NetworkRegistry registry = NetworkRegistry.get(serverPlayer.serverLevel());
+            if (registry.getNetwork(node.getNetworkId()) == null) {
+                player.displayClientMessage(Component.translatable("message.logisticsnetworks.debug.no_network"), true);
+            } else {
+                registry.getScans().start(serverPlayer, node.getNetworkId(), registry);
+            }
+        }
+        return InteractionResult.CONSUME;
     }
 
     @Override
@@ -646,7 +652,7 @@ public class WrenchItem extends Item {
     public InteractionResultHolder<ItemStack> useAir(Level level, Player player, InteractionHand hand,
             ItemStack stack) {
         return switch (getMode(stack)) {
-            case WRENCH -> useAirWrenchMode(level, player, hand, stack);
+            case WRENCH, DEBUG -> useAirWrenchMode(level, player, hand, stack);
             case COPY_PASTE -> useAirCopyPasteMode(level, player, hand, stack);
             case MASS_PLACEMENT -> useAirMassPlacementMode(level, player, hand, stack);
         };
@@ -693,7 +699,7 @@ public class WrenchItem extends Item {
     @Override
     public boolean onLeftClickEntity(ItemStack stack, Player player, Entity entity) {
         return switch (getMode(stack)) {
-            case WRENCH -> onLeftClickEntityWrenchMode(stack, player, entity);
+            case WRENCH, DEBUG -> onLeftClickEntityWrenchMode(stack, player, entity);
             case COPY_PASTE -> onLeftClickEntityCopyPasteMode(stack, player, entity);
             case MASS_PLACEMENT -> onLeftClickEntityMassPlacementMode(stack, player, entity);
         };
@@ -776,6 +782,7 @@ public class WrenchItem extends Item {
             case WRENCH -> ChatFormatting.BLUE;
             case COPY_PASTE -> ChatFormatting.GREEN;
             case MASS_PLACEMENT -> ChatFormatting.GOLD;
+            case DEBUG -> ChatFormatting.RED;
         };
         return Component.translatable("tooltip.logisticsnetworks.wrench.mode." + resolved.id()).withStyle(color);
     }

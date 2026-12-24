@@ -3,6 +3,7 @@ package me.almana.logisticsnetworks.data;
 import com.mojang.logging.LogUtils;
 import me.almana.logisticsnetworks.Config;
 import me.almana.logisticsnetworks.component.ComponentCodecs;
+import me.almana.logisticsnetworks.logic.NetworkScans;
 import me.almana.logisticsnetworks.logic.NodeAccessPolicy;
 import me.almana.logisticsnetworks.logic.TelemetryManager;
 import me.almana.logisticsnetworks.logic.TransferCapabilityCache;
@@ -39,6 +40,7 @@ public class NetworkRegistry extends SavedData {
     private final TransferCapabilityCache capabilityCache = new TransferCapabilityCache();
     private final NetworkDispatcher dispatcher = new NetworkDispatcher();
     private final ServerRackLinks rackLinks = new ServerRackLinks();
+    private final NetworkScans scans = new NetworkScans();
 
     public NetworkRegistry() {
     }
@@ -137,6 +139,10 @@ public class NetworkRegistry extends SavedData {
 
     public ServerRackLinks getRackLinks() {
         return rackLinks;
+    }
+
+    public NetworkScans getScans() {
+        return scans;
     }
 
     public void putRack(GlobalPos pos, ServerRackConfig config) {

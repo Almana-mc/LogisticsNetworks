@@ -17,6 +17,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class WrenchModeScreen extends Screen {
     private static final int INNER_RADIUS = 24;
     private static final int OUTER_RADIUS = 102;
+    private static final int STEP = 360 / WrenchItem.Mode.values().length;
     private final InteractionHand hand;
     private final WrenchItem.Mode active;
 
@@ -46,7 +47,7 @@ public final class WrenchModeScreen extends Screen {
 
     public static int sector(double x, double y) {
         if (x * x + y * y < INNER_RADIUS * INNER_RADIUS) return -1;
-        return (int) ((Math.toDegrees(Math.atan2(y, x)) + 510) % 360 / 120);
+        return (int) ((Math.toDegrees(Math.atan2(y, x)) + 450 + STEP / 2.0) % 360 / STEP);
     }
 
     @Override
@@ -60,7 +61,7 @@ public final class WrenchModeScreen extends Screen {
             int color = label.getStyle().getColor().getValue();
             int shade = index == selected ? (color & 0xFEFEFE) >> 1 : (color & 0xFCFCFC) >> 2;
             drawSector(graphics, index, 0xEE000000 | shade);
-            double angle = Math.toRadians(-90 + index * 120);
+            double angle = Math.toRadians(-90 + index * STEP);
             int x = width / 2 + (int) (Math.cos(angle) * 66);
             int y = height / 2 + (int) (Math.sin(angle) * 66);
             ThemePaint.drawCentered(graphics, font, label.copy().withStyle(ChatFormatting.WHITE), x, y - 4, theme.text());
@@ -78,9 +79,10 @@ public final class WrenchModeScreen extends Screen {
         var pose = graphics.pose().last().pose();
         float x = width / 2f;
         float y = height / 2f;
+        double start = -89 - STEP / 2.0 + sector * STEP;
         for (int step = 0; step < 30; step++) {
-            double a = Math.toRadians(-149 + sector * 120 + step * 118.0 / 30);
-            double b = Math.toRadians(-149 + sector * 120 + (step + 1) * 118.0 / 30);
+            double a = Math.toRadians(start + step * (STEP - 2) / 30.0);
+            double b = Math.toRadians(start + (step + 1) * (STEP - 2) / 30.0);
             vertices.addVertex(pose, x + (float) Math.cos(a) * INNER_RADIUS, y + (float) Math.sin(a) * INNER_RADIUS, 0).setColor(color);
             vertices.addVertex(pose, x + (float) Math.cos(b) * INNER_RADIUS, y + (float) Math.sin(b) * INNER_RADIUS, 0).setColor(color);
             vertices.addVertex(pose, x + (float) Math.cos(b) * OUTER_RADIUS, y + (float) Math.sin(b) * OUTER_RADIUS, 0).setColor(color);

@@ -9,6 +9,7 @@ import me.almana.logisticsnetworks.entity.LogisticsNodeEntity;
 import me.almana.logisticsnetworks.filter.FilterItemData;
 import me.almana.logisticsnetworks.filter.ModFilterData;
 import me.almana.logisticsnetworks.filter.NameFilterData;
+import me.almana.logisticsnetworks.integration.mekanism.ChemicalDryRun;
 import me.almana.logisticsnetworks.integration.mekanism.DirectChemicalHandler;
 import me.almana.logisticsnetworks.integration.storage.DirectStorageHandlers;
 import me.almana.logisticsnetworks.upgrade.NodeUpgradeData;
@@ -92,6 +93,48 @@ final class RecipeChannel {
             channel.setRecipeSpent(kind.channel, full[kind.ordinal()] - budget[kind.ordinal()]);
         }
         return sets;
+    }
+
+    static boolean dryRun(LogisticsNodeEntity node, ServerLevel level, ChannelData channel,
+            TransferEngine.ImportTarget target, int tier, TransferCapabilityCache caps) {
+        LogisticsNodeEntity receiver = target.node();
+        if (!node.isMountedOnCreate() && !receiver.isMountedOnCreate()
+                && TransferEngine.isSameItemStorage(level, node.getAttachedPos(), (ServerLevel) receiver.level(),
+                        receiver.getAttachedPos()))
+            return false;
+        FilterItemData.ReadCache cache = FilterItemData.createReadCache();
+        List<RecipeCardData> cards = RecipeSets.cards(channel.getFilterItems());
+        Set<RecipeCardData.Kind> kinds = RecipeSets.kinds(cards);
+        RecipeSets.Source source = source(node, channel, kinds, caps, cache);
+        RecipeEndpoint endpoint = endpoint(target, source, cards, kinds, caps, cache);
+        return !endpoint.isEmpty() && RecipeSets.transfer(dry(source), List.of(dry(endpoint)), cards,
+                budget(channel, tier), DistributionMode.PRIORITY, null, level.registryAccess(), cache) > 0;
+    }
+
+    private static RecipeSets.Source dry(RecipeSets.Source source) {
+        return new RecipeSets.Source(source.items() == null ? null : DryRun.items(source.items()),
+                source.fluids() == null ? null : DryRun.fluids(source.fluids()),
+                source.chemicals() == null ? null : ChemicalDryRun.dry(source.chemicals()));
+    }
+
+    private static RecipeEndpoint dry(RecipeEndpoint endpoint) {
+        return new RecipeEndpoint(
+                endpoint.items() == null ? null : DryRun.target(endpoint.items(), IoSide.ALL),
+                dry(endpoint.sidedItems(), to -> DryRun.target(to, IoSide.ALL)),
+                endpoint.fluids() == null ? null : DryRun.target(endpoint.fluids()),
+                dry(endpoint.sidedFluids(), DryRun::target),
+                endpoint.chemicals() == null ? null : dry(endpoint.chemicals()),
+                dry(endpoint.sidedChemicals(), RecipeChannel::dry));
+    }
+
+    private static RecipeEndpoint.Chemicals dry(RecipeEndpoint.Chemicals to) {
+        return new RecipeEndpoint.Chemicals(ChemicalDryRun.dry(to.handler()), to.filters(), to.mode());
+    }
+
+    private static <T> Map<IoSide, T> dry(Map<IoSide, T> sided, Function<T, T> wrap) {
+        Map<IoSide, T> dry = new EnumMap<>(IoSide.class);
+        sided.forEach((side, to) -> dry.put(side, wrap.apply(to)));
+        return dry;
     }
 
     private static long[] budget(ChannelData channel, int tier) {

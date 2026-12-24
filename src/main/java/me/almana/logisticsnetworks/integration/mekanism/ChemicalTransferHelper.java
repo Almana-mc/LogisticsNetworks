@@ -418,6 +418,7 @@ public final class ChemicalTransferHelper {
     }
 
     private static long countMatchingChemical(IChemicalHandler handler, String chemicalId) {
+        if (handler instanceof ChemicalDryRun.Dry dry) return countMatchingChemical(dry.real(), chemicalId);
         if (handler instanceof DirectChemicalHandler direct) return direct.count(chemicalId);
         long amount = 0;
         for (int i = 0; i < handler.getChemicalTanks(); i++) {

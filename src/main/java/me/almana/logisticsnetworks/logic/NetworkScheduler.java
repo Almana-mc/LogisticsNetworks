@@ -39,5 +39,6 @@ public class NetworkScheduler {
             registry.processDirtyNetworks(event.getServer());
         }
         registry.getTelemetryManager().tick(registry, event.getServer());
+        registry.getScans().tick(registry, event.getServer());
     }
 }

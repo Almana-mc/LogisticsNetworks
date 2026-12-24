@@ -264,6 +264,7 @@ public final class TransferAmountRules {
     }
 
     private static int countFluids(IFluidHandler handler, FluidStack candidate) {
+        if (handler instanceof DryRun.Fluids dry) return countFluids(dry.real(), candidate);
         if (handler instanceof DirectFluidHandler direct) return direct.count(candidate);
         int amount = 0;
         for (int i = 0; i < handler.getTanks(); i++) {

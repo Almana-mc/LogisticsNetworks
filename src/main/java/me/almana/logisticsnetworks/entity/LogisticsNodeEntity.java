@@ -16,6 +16,7 @@ import me.almana.logisticsnetworks.registration.Registration;
 import me.almana.logisticsnetworks.upgrade.NodeUpgradeData;
 import me.almana.logisticsnetworks.utils.ItemStackUtils;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
@@ -567,9 +568,13 @@ public class LogisticsNodeEntity extends Entity {
 
     private void forgetPreparedNodes() {
         if (level() instanceof ServerLevel serverLevel && getNetworkId() != null) {
-            LogisticsNetwork network = NetworkRegistry.get(serverLevel).getNetwork(getNetworkId());
+            NetworkRegistry registry = NetworkRegistry.get(serverLevel);
+            LogisticsNetwork network = registry.getNetwork(getNetworkId());
             if (network != null) {
                 network.setPreparedNodes(null);
+                if (network.rememberPosition(getUUID(), GlobalPos.of(level().dimension(), getAttachedPos()))) {
+                    registry.setDirty();
+                }
             }
         }
     }

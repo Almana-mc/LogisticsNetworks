@@ -1,0 +1,255 @@
+package me.almana.logisticsnetworks.client.screen;
+
+import me.almana.logisticsnetworks.client.theme.Theme;
+import me.almana.logisticsnetworks.client.theme.ThemePaint;
+import me.almana.logisticsnetworks.client.theme.ThemeState;
+import me.almana.logisticsnetworks.data.NetworkProblem;
+import me.almana.logisticsnetworks.data.NetworkProblem.Tab;
+import me.almana.logisticsnetworks.network.NetworkScanActionPayload;
+import me.almana.logisticsnetworks.network.SyncNetworkScanPayload;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.util.FormattedCharSequence;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+
+public final class NetworkDebugScreen extends Screen {
+    private static final int PAD = 8;
+    private static final int BUTTON_W = 54;
+    private static final int BUTTON_H = 14;
+    private static final int LINE = 10;
+    private static final int LIST_Y = 60;
+
+    private record Row(FormattedCharSequence text, int indent, boolean header) {
+    }
+
+    private final List<NetworkProblem> problems = new ArrayList<>();
+    private final List<Row> rows = new ArrayList<>();
+    private final long[] counts = new long[Tab.values().length];
+    private Tab tab = Tab.PROBLEM;
+    private int scanId = -1;
+    private String networkName = "";
+    private boolean finished;
+    private int percent;
+    private int loaded;
+    private int unloaded;
+    private int scroll;
+    private int x;
+    private int y;
+    private int w;
+    private int h;
+
+    private NetworkDebugScreen() {
+        super(Component.translatable("gui.logisticsnetworks.debug.title"));
+    }
+
+    public static void receive(SyncNetworkScanPayload payload) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.screen instanceof NetworkDebugScreen open) {
+            open.accept(payload);
+        } else if (payload.start() && minecraft.screen == null) {
+            NetworkDebugScreen screen = new NetworkDebugScreen();
+            minecraft.setScreen(screen);
+            screen.accept(payload);
+        }
+    }
+
+    private void accept(SyncNetworkScanPayload payload) {
+        if (payload.start()) {
+            scanId = payload.scanId();
+            problems.clear();
+            scroll = 0;
+        } else if (payload.scanId() != scanId) {
+            return;
+        }
+        networkName = payload.networkName();
+        finished = payload.finished();
+        percent = payload.percent();
+        loaded = payload.loaded();
+        unloaded = payload.unloaded();
+        problems.addAll(payload.problems());
+        rebuildRows();
+    }
+
+    @Override
+    protected void init() {
+        w = Math.min(340, width - 16);
+        h = Math.min(230, height - 16);
+        x = (width - w) / 2;
+        y = (height - h) / 2;
+        rebuildRows();
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    // Logout is handled server side
+    @Override
+    public void onClose() {
+        PacketDistributor.sendToServer(new NetworkScanActionPayload(false));
+        super.onClose();
+    }
+
+    private void rebuildRows() {
+        rows.clear();
+        for (Tab each : Tab.values()) {
+            counts[each.ordinal()] = problems.stream().filter(problem -> problem.tab() == each)
+                    .map(NetworkProblem::nodeId).distinct().count();
+        }
+        Map<UUID, List<NetworkProblem>> byNode = new LinkedHashMap<>();
+        for (NetworkProblem problem : problems) {
+            if (problem.tab() == tab) byNode.computeIfAbsent(problem.nodeId(), id -> new ArrayList<>()).add(problem);
+        }
+        for (List<NetworkProblem> group : byNode.values()) {
+            addRows(header(group.getFirst()), 0, true);
+            group.forEach(problem -> addRows(line(problem), 8, false));
+        }
+        scroll = Math.clamp(scroll, 0, maxScroll());
+    }
+
+    private void addRows(Component text, int indent, boolean header) {
+        for (FormattedCharSequence part : font.split(text, w - 2 * PAD - indent - 10)) {
+            rows.add(new Row(part, indent, header));
+        }
+    }
+
+    private static Component header(NetworkProblem problem) {
+        MutableComponent text = problem.block().copy();
+        if (!problem.label().isEmpty()) text.append(" \"" + problem.label() + "\"");
+        problem.pos().ifPresent(pos -> {
+            BlockPos at = pos.pos();
+            text.append("  " + at.getX() + ", " + at.getY() + ", " + at.getZ() + "  "
+                    + pos.dimension().location().getPath());
+        });
+        return text;
+    }
+
+    private static Component line(NetworkProblem problem) {
+        if (problem.channel() < 0) return problem.text();
+        return Component.translatable("gui.logisticsnetworks.computer.flow.channel_short", problem.channel())
+                .append(" · ").append(problem.text());
+    }
+
+    @Override
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        Theme t = ThemeState.active();
+        g.fill(0, 0, width, height, t.bg());
+        ThemePaint.window(g, x, y, w, h, t);
+        String name = font.plainSubstrByWidth(title.getString() + ": " + networkName, w - 3 * PAD - BUTTON_W);
+        g.drawString(font, name, x + PAD, y + PAD + 3, t.accent(), false);
+        String rescan = Component.translatable("gui.logisticsnetworks.debug.rescan").getString();
+        if (finished) {
+            ThemePaint.button(g, font, rescanX(), y + PAD, BUTTON_W, BUTTON_H, rescan,
+                    ColorPicker.inRect(mouseX, mouseY, rescanX(), y + PAD, BUTTON_W, BUTTON_H), t);
+        } else {
+            ThemePaint.ghostButton(g, font, rescanX(), y + PAD, BUTTON_W, BUTTON_H, rescan, false, t);
+        }
+        renderProgress(g, t);
+        for (Tab each : Tab.values()) {
+            renderTab(g, t, each, mouseX, mouseY);
+        }
+        renderList(g, t);
+    }
+
+    private void renderProgress(GuiGraphics g, Theme t) {
+        int barY = y + 26;
+        int barW = w - 2 * PAD;
+        g.fill(x + PAD, barY, x + PAD + barW, barY + 11, t.surfaceSunken());
+        g.fill(x + PAD, barY, x + PAD + barW * percent / 100, barY + 11, t.accentSoft());
+        Component text = finished
+                ? Component.translatable("gui.logisticsnetworks.debug.done", loaded, unloaded)
+                : Component.translatable("gui.logisticsnetworks.debug.scanning", percent);
+        ThemePaint.drawCentered(g, font, text, x + w / 2, barY + 2, t.text());
+    }
+
+    private void renderTab(GuiGraphics g, Theme t, Tab each, int mouseX, int mouseY) {
+        String label = Component.translatable("gui.logisticsnetworks.debug.tab."
+                + each.name().toLowerCase(Locale.ROOT), counts[each.ordinal()]).getString();
+        int tx = tabX(each);
+        ThemePaint.button(g, font, tx, y + 41, tabW(), BUTTON_H, label,
+                each == tab || ColorPicker.inRect(mouseX, mouseY, tx, y + 41, tabW(), BUTTON_H), t);
+        if (each == tab) g.renderOutline(tx, y + 41, tabW(), BUTTON_H, t.accent());
+    }
+
+    private void renderList(GuiGraphics g, Theme t) {
+        int top = y + LIST_Y;
+        ThemePaint.sunkPanel(g, x + PAD, top, w - 2 * PAD, h - LIST_Y - PAD, t);
+        if (rows.isEmpty()) {
+            if (finished) {
+                ThemePaint.drawCentered(g, font, Component.translatable(tab == Tab.PROBLEM
+                        ? "gui.logisticsnetworks.debug.all_good" : "gui.logisticsnetworks.debug.tab_empty"),
+                        x + w / 2, top + (h - LIST_Y - PAD) / 2 - 4, t.textMuted());
+            }
+            return;
+        }
+        for (int i = 0; i < visibleRows() && scroll + i < rows.size(); i++) {
+            Row row = rows.get(scroll + i);
+            g.drawString(font, row.text(), x + PAD + 4 + row.indent(), top + 4 + i * LINE,
+                    row.header() ? t.text() : t.textMuted(), false);
+        }
+        if (maxScroll() > 0) {
+            int track = h - LIST_Y - PAD - 2;
+            int thumb = Math.max(8, track * visibleRows() / rows.size());
+            int thumbY = top + 1 + (track - thumb) * scroll / maxScroll();
+            g.fill(x + w - PAD - 3, thumbY, x + w - PAD - 1, thumbY + thumb, t.borderStrong());
+        }
+    }
+
+    private int rescanX() {
+        return x + w - PAD - BUTTON_W;
+    }
+
+    private int tabW() {
+        return (w - 2 * PAD - 8) / 3;
+    }
+
+    private int tabX(Tab each) {
+        return x + PAD + each.ordinal() * (tabW() + 4);
+    }
+
+    private int visibleRows() {
+        return (h - LIST_Y - PAD - 6) / LINE;
+    }
+
+    private int maxScroll() {
+        return Math.max(0, rows.size() - visibleRows());
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        scroll = Math.clamp(scroll - (int) Math.signum(scrollY) * 3, 0, maxScroll());
+        return true;
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button != 0) return super.mouseClicked(mouseX, mouseY, button);
+        if (finished && ColorPicker.inRect(mouseX, mouseY, rescanX(), y + PAD, BUTTON_W, BUTTON_H)) {
+            ClickSound.play();
+            PacketDistributor.sendToServer(new NetworkScanActionPayload(true));
+            return true;
+        }
+        for (Tab each : Tab.values()) {
+            if (ColorPicker.inRect(mouseX, mouseY, tabX(each), y + 41, tabW(), BUTTON_H)) {
+                ClickSound.play();
+                tab = each;
+                scroll = 0;
+                rebuildRows();
+                return true;
+            }
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+}

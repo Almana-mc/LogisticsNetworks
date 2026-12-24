@@ -95,6 +95,7 @@ public class EventHandler {
         if (event.getEntity() instanceof ServerPlayer player) {
             ServerPayloadHandler.clearDefaultNodeVisibility(player);
             ServerPayloadHandler.clearModifierKeys(player);
+            NetworkRegistry.get(player.serverLevel()).getScans().cancel(player.getUUID());
         }
     }
 

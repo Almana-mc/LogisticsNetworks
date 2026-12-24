@@ -105,6 +105,7 @@ public class WrenchInputHandler {
         }
         ItemStack wrench = WornWrench.drawn(player);
         if (wrench.isEmpty() || WrenchItem.getMode(wrench) == WrenchItem.Mode.WRENCH
+                || WrenchItem.getMode(wrench) == WrenchItem.Mode.DEBUG
                 || useHeldLastTick && !airUseHeld) {
             return;
         }
