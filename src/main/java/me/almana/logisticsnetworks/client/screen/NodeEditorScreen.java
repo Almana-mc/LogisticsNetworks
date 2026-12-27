@@ -266,7 +266,7 @@ public class NodeEditorScreen<T extends NodeMenu> extends AbstractContainerScree
         }
         if (!storageUpgradePicker.isOpen()) {
             this.renderTooltip(g, mx, my);
-            if (currentPage == Page.NETWORK_SELECT && isInCreateNetwork(mx, my)) {
+            if (currentPage == Page.NETWORK_SELECT && networkNameField != null && isInCreateNetwork(mx, my)) {
                 List<Component> tip = new ArrayList<>(List.of(Component.translatable("gui.logisticsnetworks.create_network")));
                 if (networkNameField.getValue().isBlank()) {
                     tip.add(Component.translatable("gui.logisticsnetworks.create_network.name_required")
