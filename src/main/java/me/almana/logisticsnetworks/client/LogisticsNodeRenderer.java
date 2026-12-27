@@ -250,6 +250,13 @@ public class LogisticsNodeRenderer extends EntityRenderer<LogisticsNodeEntity> {
         poseStack.popPose();
     }
 
+    static void clearLevelCache() {
+        selectionLevel = null;
+        cachedNodeList.clear();
+        nodesByAttachment.clear();
+        lastLookupTick = -1;
+    }
+
     private static void updateAllowedNodes(Minecraft mc) {
         if (selectionLevel != mc.level) {
             selectionLevel = mc.level;
