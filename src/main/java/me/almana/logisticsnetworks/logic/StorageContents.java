@@ -108,6 +108,20 @@ public final class StorageContents {
         };
     }
 
+    // Resources this block can hold
+    static int types(LogisticsNodeEntity node, boolean sending, TransferCapabilityCache caps) {
+        int types = 0;
+        for (ChannelType type : ChannelType.values()) {
+            for (IoSide side : IoSide.values()) {
+                if (side != IoSide.NONE && open(node, type, side, sending, true, caps) != null) {
+                    types |= type.bit();
+                    break;
+                }
+            }
+        }
+        return types;
+    }
+
     // Faces whose storage passes test
     static List<IoSide> faces(Predicate<IoSide> test) {
         List<IoSide> faces = new ArrayList<>();

@@ -61,6 +61,7 @@ import java.util.Set;
 import java.util.UUID;
 import me.almana.logisticsnetworks.network.SetFilterChemicalEntryPayload;
 import com.mojang.logging.LogUtils;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
 public class ServerPayloadHandler {
@@ -840,45 +841,49 @@ public class ServerPayloadHandler {
                 invalidateNetwork(node);
             }
 
-            VirtualFilterType type = VirtualFilterType.fromStack(stack);
-            boolean isMod = type == VirtualFilterType.MOD;
-            boolean isName = type == VirtualFilterType.NAME;
-            boolean isSpecial = type.isSpecial();
-            int slotCount = isSpecial ? 0 : Math.max(1, FilterItemData.getCapacity(stack));
-            ItemStack openedStack = stack.copyWithCount(1);
-            GraphMenuContext graphContext = GraphPayloadHandler.getContext(serverPlayer.containerMenu);
-
-            serverPlayer.openMenu(new SimpleMenuProvider(
-                    (id, inv, p) -> {
-                        FilterMenu menu = new FilterMenu(id, inv, node, ch, fs);
-                        menu.setGraphContext(graphContext);
-                        return menu;
-                    },
-                    openedStack.getHoverName()), buf -> {
-                        buf.writeVarInt(-2);
-                        buf.writeVarInt(payload.entityId());
-                        buf.writeUUID(node.getUUID());
-                        buf.writeResourceLocation(node.level().dimension().location());
-                        buf.writeBoolean(graphContext != null);
-                        if (graphContext != null) graphContext.write(buf);
-                        buf.writeVarInt(ch);
-                        buf.writeVarInt(fs);
-                        ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, openedStack);
-                        buf.writeVarInt(slotCount);
-                        buf.writeBoolean(false);
-                        buf.writeBoolean(false);
-                        buf.writeBoolean(false);
-                        buf.writeBoolean(false);
-                        buf.writeBoolean(isMod);
-                        buf.writeBoolean(false);
-                        buf.writeBoolean(isName);
-                    });
+            openNodeFilter(serverPlayer, node, ch, fs, GraphPayloadHandler.getContext(serverPlayer.containerMenu));
         });
+    }
+
+    public static void openNodeFilter(ServerPlayer player, LogisticsNodeEntity node, int channel, int filterSlot,
+            @Nullable GraphMenuContext graphContext) {
+        ItemStack openedStack = node.getChannel(channel).getFilterItem(filterSlot).copyWithCount(1);
+        VirtualFilterType type = VirtualFilterType.fromStack(openedStack);
+        int slotCount = type.isSpecial() ? 0 : Math.max(1, FilterItemData.getCapacity(openedStack));
+        player.openMenu(new SimpleMenuProvider(
+                (id, inv, p) -> {
+                    FilterMenu menu = new FilterMenu(id, inv, node, channel, filterSlot);
+                    menu.setGraphContext(graphContext);
+                    return menu;
+                },
+                openedStack.getHoverName()), buf -> {
+                    buf.writeVarInt(-2);
+                    buf.writeVarInt(node.getId());
+                    buf.writeUUID(node.getUUID());
+                    buf.writeResourceLocation(node.level().dimension().location());
+                    buf.writeBoolean(graphContext != null);
+                    if (graphContext != null) graphContext.write(buf);
+                    buf.writeVarInt(channel);
+                    buf.writeVarInt(filterSlot);
+                    ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, openedStack);
+                    buf.writeVarInt(slotCount);
+                    buf.writeBoolean(false);
+                    buf.writeBoolean(false);
+                    buf.writeBoolean(false);
+                    buf.writeBoolean(false);
+                    buf.writeBoolean(type == VirtualFilterType.MOD);
+                    buf.writeBoolean(false);
+                    buf.writeBoolean(type == VirtualFilterType.NAME);
+                });
     }
 
     public static void handleOpenNodeMenu(OpenNodeMenuPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
             if (!(context.player() instanceof ServerPlayer player)) return;
+            if (NetworkRegistry.get(player.serverLevel()).getScans().isEditing(player)) {
+                player.closeContainer();
+                return;
+            }
 
             LogisticsNodeEntity node = getAuthorizedNode(context, payload.entityId());
             if (node == null) return;

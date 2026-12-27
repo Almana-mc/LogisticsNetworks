@@ -3,10 +3,12 @@ package me.almana.logisticsnetworks.client.screen;
 import me.almana.logisticsnetworks.client.theme.Theme;
 import me.almana.logisticsnetworks.client.theme.ThemePaint;
 import me.almana.logisticsnetworks.client.theme.ThemeState;
+import me.almana.logisticsnetworks.data.NetworkFix;
 import me.almana.logisticsnetworks.data.NetworkProblem;
 import me.almana.logisticsnetworks.data.NetworkProblem.Mark;
 import me.almana.logisticsnetworks.data.NetworkProblem.Tab;
 import me.almana.logisticsnetworks.network.NetworkScanActionPayload;
+import me.almana.logisticsnetworks.network.NetworkScanActionPayload.Action;
 import me.almana.logisticsnetworks.network.SyncNetworkScanPayload;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -17,6 +19,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.FormattedCharSequence;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -30,14 +33,17 @@ public final class NetworkDebugScreen extends Screen {
     private static final int BUTTON_W = 54;
     private static final int BUTTON_H = 14;
     private static final int LINE = 10;
+    private static final int FIX_W = 28;
+    private static final int FIX_H = 9;
     private static final int LIST_Y = 60;
     private static final int COPIED_MS = 1500;
 
-    private record Row(FormattedCharSequence text, int indent, boolean header) {
+    private record Row(FormattedCharSequence text, int indent, boolean header, @Nullable NetworkProblem fix) {
     }
 
     private final List<NetworkProblem> problems = new ArrayList<>();
     private final List<Row> rows = new ArrayList<>();
+    private final List<FormattedCharSequence> notes = new ArrayList<>();
     private final long[] counts = new long[Tab.values().length];
     private Tab tab = Tab.PROBLEM;
     private int scanId = -1;
@@ -47,6 +53,9 @@ public final class NetworkDebugScreen extends Screen {
     private int loaded;
     private int unloaded;
     private int scroll;
+    private int wantedScroll;
+    @Nullable
+    private NetworkProblem asked;
     private long copiedAt = -COPIED_MS;
     private int x;
     private int y;
@@ -72,7 +81,7 @@ public final class NetworkDebugScreen extends Screen {
         if (payload.start()) {
             scanId = payload.scanId();
             problems.clear();
-            scroll = 0;
+            wantedScroll = payload.notes().isEmpty() ? 0 : scroll;
         } else if (payload.scanId() != scanId) {
             return;
         }
@@ -82,7 +91,16 @@ public final class NetworkDebugScreen extends Screen {
         loaded = payload.loaded();
         unloaded = payload.unloaded();
         problems.addAll(payload.problems());
+        payload.notes().forEach(note -> notes.addAll(font.split(note, w - 2 * PAD - 8)));
+        scroll = wantedScroll;
         rebuildRows();
+    }
+
+    private void send(Action action, List<NetworkFix.Key> fixes) {
+        asked = null;
+        finished = false;
+        notes.clear();
+        PacketDistributor.sendToServer(new NetworkScanActionPayload(action, fixes));
     }
 
     @Override
@@ -102,7 +120,7 @@ public final class NetworkDebugScreen extends Screen {
     // Logout is handled server side
     @Override
     public void onClose() {
-        PacketDistributor.sendToServer(new NetworkScanActionPayload(false));
+        PacketDistributor.sendToServer(new NetworkScanActionPayload(Action.CLOSE));
         super.onClose();
     }
 
@@ -113,8 +131,8 @@ public final class NetworkDebugScreen extends Screen {
                     .map(NetworkProblem::nodeId).distinct().count();
         }
         for (List<NetworkProblem> group : shown().values()) {
-            addRows(header(group.getFirst()), 0, true);
-            group.forEach(problem -> addRows(line(problem), 8, false));
+            addRows(header(group.getFirst()), 0, null);
+            group.forEach(problem -> addRows(line(problem), 8, problem));
         }
         scroll = Math.clamp(scroll, 0, maxScroll());
     }
@@ -137,13 +155,16 @@ public final class NetworkDebugScreen extends Screen {
         return out.toString();
     }
 
-    private void addRows(Component text, int indent, boolean header) {
-        for (FormattedCharSequence part : font.split(DebugText.themed(text, ThemeState.active()), w - 2 * PAD - indent - 10)) {
-            rows.add(new Row(part, indent, header));
+    private void addRows(Component text, int indent, @Nullable NetworkProblem problem) {
+        NetworkProblem fix = problem == null || problem.fixes().isEmpty() ? null : problem;
+        int room = w - 2 * PAD - indent - 10 - (fix == null ? 0 : FIX_W + 4);
+        for (FormattedCharSequence part : font.split(DebugText.themed(text, ThemeState.active()), room)) {
+            rows.add(new Row(part, indent, problem == null, fix));
+            fix = null;
         }
     }
 
-    private static Component header(NetworkProblem problem) {
+    static Component header(NetworkProblem problem) {
         MutableComponent name = problem.block().copy();
         if (!problem.label().isEmpty()) name.append(" \"" + problem.label() + "\"");
         MutableComponent text = Component.empty().append(Mark.NAME.on(name));
@@ -155,7 +176,7 @@ public final class NetworkDebugScreen extends Screen {
         return text;
     }
 
-    private static Component line(NetworkProblem problem) {
+    static Component line(NetworkProblem problem) {
         if (problem.channel() < 0) return problem.text();
         return Component.translatable("gui.logisticsnetworks.computer.flow.channel_short", problem.channel())
                 .append(" · ").append(problem.text());
@@ -172,10 +193,14 @@ public final class NetworkDebugScreen extends Screen {
                 mouseX, mouseY);
         renderButton(g, t, rescanX(), "rescan", finished, mouseX, mouseY);
         renderProgress(g, t);
+        if (asked != null) {
+            panel().render(g, t, asked, mouseX, mouseY);
+            return;
+        }
         for (Tab each : Tab.values()) {
             renderTab(g, t, each, mouseX, mouseY);
         }
-        renderList(g, t);
+        renderList(g, t, mouseX, mouseY);
     }
 
     private void renderButton(GuiGraphics g, Theme t, int bx, String key, boolean enabled, int mouseX, int mouseY) {
@@ -207,14 +232,17 @@ public final class NetworkDebugScreen extends Screen {
         if (each == tab) g.renderOutline(tx, y + 41, tabW(), BUTTON_H, t.accent());
     }
 
-    private void renderList(GuiGraphics g, Theme t) {
+    private void renderList(GuiGraphics g, Theme t, int mouseX, int mouseY) {
+        for (int i = 0; i < notes.size(); i++) {
+            g.drawString(font, notes.get(i), x + PAD + 4, y + LIST_Y + listH() + 3 + i * LINE, t.warn(), false);
+        }
         int top = y + LIST_Y;
-        ThemePaint.sunkPanel(g, x + PAD, top, w - 2 * PAD, h - LIST_Y - PAD, t);
+        ThemePaint.sunkPanel(g, x + PAD, top, w - 2 * PAD, listH(), t);
         if (rows.isEmpty()) {
             if (finished) {
                 ThemePaint.drawCentered(g, font, Component.translatable(tab == Tab.PROBLEM
                         ? "gui.logisticsnetworks.debug.all_good" : "gui.logisticsnetworks.debug.tab_empty"),
-                        x + w / 2, top + (h - LIST_Y - PAD) / 2 - 4, t.textMuted());
+                        x + w / 2, top + listH() / 2 - 4, t.textMuted());
             }
             return;
         }
@@ -222,9 +250,14 @@ public final class NetworkDebugScreen extends Screen {
             Row row = rows.get(scroll + i);
             g.drawString(font, row.text(), x + PAD + 4 + row.indent(), top + 4 + i * LINE,
                     row.header() ? t.text() : t.textMuted(), false);
+            if (row.fix() == null) continue;
+            int rowY = fixY(i);
+            ThemePaint.button(g, font, fixX(), rowY, FIX_W, FIX_H, Component.translatable(
+                    "gui.logisticsnetworks.debug.fix").getString(),
+                    finished && ColorPicker.inRect(mouseX, mouseY, fixX(), rowY, FIX_W, FIX_H), t);
         }
         if (maxScroll() > 0) {
-            int track = h - LIST_Y - PAD - 2;
+            int track = listH() - 2;
             int thumb = Math.max(8, track * visibleRows() / rows.size());
             int thumbY = top + 1 + (track - thumb) * scroll / maxScroll();
             g.fill(x + w - PAD - 3, thumbY, x + w - PAD - 1, thumbY + thumb, t.borderStrong());
@@ -241,7 +274,24 @@ public final class NetworkDebugScreen extends Screen {
     }
 
     private boolean canCopy() {
-        return finished && !rows.isEmpty();
+        return finished && asked == null && !rows.isEmpty();
+    }
+
+    private DebugQuestionPanel panel() {
+        return new DebugQuestionPanel(font, x + PAD, y + 41, w - 2 * PAD, h - 41 - PAD);
+    }
+
+    // Notes go below, rows stay
+    private int listH() {
+        return h - LIST_Y - PAD - (notes.isEmpty() ? 0 : notes.size() * LINE + 2);
+    }
+
+    private int fixX() {
+        return x + w - PAD - 6 - FIX_W;
+    }
+
+    private int fixY(int visibleRow) {
+        return y + LIST_Y + 3 + visibleRow * LINE;
     }
 
     private int copyX() {
@@ -261,7 +311,7 @@ public final class NetworkDebugScreen extends Screen {
     }
 
     private int visibleRows() {
-        return (h - LIST_Y - PAD - 6) / LINE;
+        return (listH() - 6) / LINE;
     }
 
     private int maxScroll() {
@@ -271,7 +321,31 @@ public final class NetworkDebugScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         scroll = Math.clamp(scroll - (int) Math.signum(scrollY) * 3, 0, maxScroll());
+        wantedScroll = scroll;
         return true;
+    }
+
+    private boolean clickFix(double mouseX, double mouseY) {
+        for (int i = 0; i < visibleRows() && scroll + i < rows.size(); i++) {
+            NetworkProblem fix = rows.get(scroll + i).fix();
+            if (fix == null || !ColorPicker.inRect(mouseX, mouseY, fixX(), fixY(i), FIX_W, FIX_H)) continue;
+            ClickSound.play();
+            if (fix.question().isPresent()) asked = fix;
+            else send(Action.FIX, fix.fixes());
+            return true;
+        }
+        return false;
+    }
+
+    private void answer(double mouseX, double mouseY) {
+        DebugQuestionPanel.Answer answer = panel().clicked(asked, mouseX, mouseY);
+        if (answer == null) return;
+        ClickSound.play();
+        switch (answer) {
+            case KEEP -> asked = null;
+            case CHANGE -> send(Action.FIX, asked.fixes());
+            case EDIT -> send(Action.EDIT, asked.fixes());
+        }
     }
 
     @Override
@@ -279,7 +353,11 @@ public final class NetworkDebugScreen extends Screen {
         if (button != 0) return super.mouseClicked(mouseX, mouseY, button);
         if (finished && ColorPicker.inRect(mouseX, mouseY, rescanX(), y + PAD, BUTTON_W, BUTTON_H)) {
             ClickSound.play();
-            PacketDistributor.sendToServer(new NetworkScanActionPayload(true));
+            send(Action.RESCAN, List.of());
+            return true;
+        }
+        if (asked != null) {
+            answer(mouseX, mouseY);
             return true;
         }
         if (canCopy() && ColorPicker.inRect(mouseX, mouseY, copyX(), y + PAD, BUTTON_W, BUTTON_H)) {
@@ -293,10 +371,13 @@ public final class NetworkDebugScreen extends Screen {
                 ClickSound.play();
                 tab = each;
                 scroll = 0;
+                wantedScroll = 0;
+                notes.clear();
                 rebuildRows();
                 return true;
             }
         }
+        if (finished && clickFix(mouseX, mouseY)) return true;
         return super.mouseClicked(mouseX, mouseY, button);
     }
 }

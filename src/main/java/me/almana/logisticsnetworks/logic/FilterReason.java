@@ -3,6 +3,7 @@ package me.almana.logisticsnetworks.logic;
 import me.almana.logisticsnetworks.component.GeneralFilterEntry;
 import me.almana.logisticsnetworks.component.NbtCriterion;
 import me.almana.logisticsnetworks.component.RecipeCardData;
+import me.almana.logisticsnetworks.data.ChannelData;
 import me.almana.logisticsnetworks.data.FilterMode;
 import me.almana.logisticsnetworks.data.FlowResource;
 import me.almana.logisticsnetworks.data.NetworkProblem.Mark;
@@ -29,51 +30,74 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 
 final class FilterReason {
     private static final int NAMES = 4;
 
+    // Slot -1 means nothing editable
+    record Reason(MutableComponent text, int slot, @Nullable Component name, @Nullable Consumer<ChannelData> change) {
+    }
+
     private FilterReason() {
     }
 
-    static MutableComponent explain(ItemStack[] filters, FilterMode mode, List<Held> held,
+    static Reason explain(ItemStack[] filters, FilterMode mode, List<Held> held,
             HolderLookup.Provider provider) {
-        MutableComponent rule = rule(filters, mode, held, provider);
+        Reason rule = rule(filters, mode, held, provider);
         return rule != null ? rule
-                : text("no_match", Mark.NAME.on(join(wanted(filters))),
-                        Mark.NAME.on(join(held.stream().map(Held::name).toList())));
+                : new Reason(text("no_match", Mark.NAME.on(join(wanted(filters))),
+                        Mark.NAME.on(join(held.stream().map(Held::name).toList()))), firstFilter(filters), null, null);
     }
 
     // Null means plain mismatch
     @Nullable
-    static MutableComponent rule(ItemStack[] filters, FilterMode mode, List<Held> held,
+    static Reason rule(ItemStack[] filters, FilterMode mode, List<Held> held,
             HolderLookup.Provider provider) {
         for (int slot = 0; slot < filters.length; slot++) {
             for (Held sample : held) {
                 String broken = brokenRule(filters[slot], sample, provider);
                 if (broken == null) continue;
                 Component name = Mark.NAME.on(sample.name());
-                return broken.equals("slots") ? text(broken, slot + 1, name)
-                        : text("rule", slot + 1, Mark.BAD.on(text(broken)), name);
+                return new Reason(broken.equals("slots") ? text(broken, slot + 1, name)
+                        : text("rule", slot + 1, Mark.BAD.on(text(broken)), name), slot, null, null);
             }
         }
         Held first = held.getFirst();
         Component name = Mark.NAME.on(first.name());
         if (mode == FilterMode.MATCH_ALL && passes(filters, first, provider)) {
-            return text("match_all", Mark.BAD.on(setting("nbt.match_all")), name,
-                    Mark.GOOD.on(setting("nbt.match_any")));
+            Component any = setting("nbt.match_any");
+            return new Reason(text("match_all", Mark.BAD.on(setting("nbt.match_all")), name, Mark.GOOD.on(any)),
+                    firstFilter(filters), any, channel -> channel.setFilterMode(FilterMode.MATCH_ANY));
         }
         for (int slot = 0; slot < filters.length; slot++) {
             if (blacklists(filters[slot]) && !passes(new ItemStack[] { filters[slot] }, first, provider)) {
-                return text("blacklist", slot + 1, Mark.BAD.on(setting("mode.blacklist")), name,
-                        Mark.GOOD.on(setting("mode.whitelist")));
+                Component whitelist = setting("mode.whitelist");
+                int blocked = slot;
+                return new Reason(text("blacklist", slot + 1, Mark.BAD.on(setting("mode.blacklist")), name,
+                        Mark.GOOD.on(whitelist)), slot, whitelist, channel -> whitelist(channel.getFilterItem(blocked)));
             }
         }
         for (int slot = 0; slot < filters.length && first.resource() instanceof FlowResource.Item; slot++) {
             String tag = blacklists(filters[slot]) ? null : emptyTag(filters[slot]);
-            if (tag != null) return text("empty_tag", slot + 1, Mark.TAG.on("#" + tag));
+            if (tag != null) {
+                return new Reason(text("empty_tag", slot + 1, Mark.TAG.on("#" + tag)), slot, null, null);
+            }
         }
         return null;
+    }
+
+    private static int firstFilter(ItemStack[] filters) {
+        for (int slot = 0; slot < filters.length; slot++) {
+            if (!filters[slot].isEmpty()) return slot;
+        }
+        return -1;
+    }
+
+    private static void whitelist(ItemStack filter) {
+        if (ModFilterData.isBlacklist(filter)) ModFilterData.setBlacklist(filter, false);
+        else if (NameFilterData.isBlacklist(filter)) NameFilterData.setBlacklist(filter, false);
+        else FilterItemData.setBlacklist(filter, false);
     }
 
     static MutableComponent text(String key, Object... args) {

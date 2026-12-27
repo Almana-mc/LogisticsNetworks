@@ -3,6 +3,8 @@ package me.almana.logisticsnetworks.logic;
 import com.mojang.logging.LogUtils;
 import me.almana.logisticsnetworks.data.ChannelType;
 import me.almana.logisticsnetworks.data.LogisticsNetwork;
+import me.almana.logisticsnetworks.data.ChannelData;
+import me.almana.logisticsnetworks.data.NetworkFix;
 import me.almana.logisticsnetworks.data.NetworkProblem;
 import me.almana.logisticsnetworks.data.NetworkProblem.Tab;
 import me.almana.logisticsnetworks.data.NetworkRegistry;
@@ -25,12 +27,14 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 // Steps return true when done
@@ -99,6 +103,7 @@ public final class NetworkScan {
     private final Set<UUID> partlyLoaded = new HashSet<>();
     private final List<ScanLane> ordered = new ArrayList<>();
     private final Deque<NetworkProblem> unsent = new ArrayDeque<>();
+    private final Map<NetworkFix.Key, NetworkFix> fixes = new LinkedHashMap<>();
     private final int gatherSteps;
     private int checkSteps;
     private boolean started;
@@ -160,7 +165,7 @@ public final class NetworkScan {
             enabled |= node.getChannel(i).isEnabled();
             if (ScanLane.configured(node.getChannel(i))) add(new ScanLane(networkId, node, i));
         }
-        if (!enabled) report(Tab.PROBLEM, node, -1, text("no_channel"));
+        if (!enabled) report(Tab.PROBLEM, node, -1, text("no_channel"), List.of(), null);
         return true;
     }
 
@@ -240,18 +245,68 @@ public final class NetworkScan {
             key = present ? "unloaded.gone" : "unloaded.chunk";
         }
         unsent.add(new NetworkProblem(Tab.UNLOADED, nodeId, Optional.ofNullable(pos), text("unloaded.node"), "", -1,
-                text(key)));
+                text(key), List.of(), Optional.empty()));
     }
 
-    void report(Tab tab, ScanLane lane, Component text) {
-        report(tab, lane.node, lane.index, text);
+    Map<NetworkFix.Key, NetworkFix> fixes() {
+        return fixes;
     }
 
-    private void report(Tab tab, LogisticsNodeEntity node, int channel, Component text) {
+    // Same label shares all settings
+    private List<ScanLane> labelGroup(ScanLane lane) {
+        String label = lane.node.getNodeLabel();
+        if (label.isEmpty()) return List.of(lane);
+        return lanes.getOrDefault(new Key(lane.network, lane.index), List.of()).stream()
+                .filter(other -> label.equals(other.node.getNodeLabel())).toList();
+    }
+
+    // Linked networks stay untouched
+    @Nullable
+    NetworkFix.Key addFix(ScanLane lane, NetworkFix.Kind kind, int filterSlot, @Nullable Consumer<ChannelData> change) {
+        if (!lane.network.equals(networkId)) return null;
+        ChannelData seen = copy(lane.channel);
+        ChannelData wanted = change == null ? null : copy(seen);
+        if (change != null) {
+            change.accept(wanted);
+            if (wanted.sameSettings(seen)) return null;
+        }
+        boolean labelWorks = !kind.asks() && labelGroup(lane).stream().anyMatch(other -> other != lane && other.ok);
+        NetworkFix.Key key = new NetworkFix.Key(lane.node.getUUID(), lane.index, kind);
+        fixes.putIfAbsent(key, new NetworkFix(key, seen, wanted, filterSlot, labelWorks));
+        return key;
+    }
+
+    @Nullable
+    NetworkFix.Key addUpgrade(ScanLane lane, NetworkFix.Kind kind) {
+        if (!lane.network.equals(networkId)) return null;
+        NetworkFix.Key key = new NetworkFix.Key(lane.node.getUUID(), -1, kind);
+        fixes.putIfAbsent(key, new NetworkFix(key, null, null, -1, false));
+        return key;
+    }
+
+    NetworkProblem.Question question(ScanLane lane, @Nullable Component change) {
+        return new NetworkProblem.Question(Optional.ofNullable(change),
+                labelGroup(lane).size() > 1 ? lane.node.getNodeLabel() : "");
+    }
+
+    private static ChannelData copy(ChannelData channel) {
+        ChannelData copy = new ChannelData();
+        copy.copyFrom(channel);
+        return copy;
+    }
+
+    void report(Tab tab, ScanLane lane, Component text, List<NetworkFix.Key> fixes,
+            @Nullable NetworkProblem.Question question) {
+        report(tab, lane.node, lane.index, text, fixes, question);
+    }
+
+    private void report(Tab tab, LogisticsNodeEntity node, int channel, Component text,
+            List<NetworkFix.Key> fixes, @Nullable NetworkProblem.Question question) {
         unsent.add(new NetworkProblem(tab, node.getUUID(),
                 Optional.of(GlobalPos.of(node.level().dimension(), node.getAttachedPos())),
                 ScanLane.loaded(node, 0) ? CreateCompat.getAttachedBlockState(node).getBlock().getName()
-                        : text("unloaded.node"), node.getNodeLabel(), channel, text));
+                        : text("unloaded.node"), node.getNodeLabel(), channel, text, List.copyOf(fixes),
+                Optional.ofNullable(question)));
     }
 
     static Component text(String key, Object... args) {
@@ -262,7 +317,7 @@ public final class NetworkScan {
         return FilterReason.join(ChannelType.listOf(mask).stream().map(StorageContents::typeName).toList());
     }
 
-    SyncNetworkScanPayload drain() {
+    SyncNetworkScanPayload drain(List<Component> notes) {
         List<NetworkProblem> batch = new ArrayList<>();
         while (batch.size() < MAX_PER_PACKET && !unsent.isEmpty()) {
             batch.add(unsent.poll());
@@ -270,7 +325,7 @@ public final class NetworkScan {
         boolean start = !started;
         started = true;
         return new SyncNetworkScanPayload(id, start, finished() && unsent.isEmpty(), network.getName(), percent(),
-                loaded, unloaded, batch);
+                loaded, unloaded, batch, notes);
     }
 
     private int percent() {

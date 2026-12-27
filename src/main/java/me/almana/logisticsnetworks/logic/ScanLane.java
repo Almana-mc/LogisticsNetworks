@@ -53,6 +53,7 @@ final class ScanLane {
     private final int[] rejectedCount = new int[ChannelType.values().length];
     private Deque<Reader> readers;
     private int next;
+    private int capable = -1;
 
     ScanLane(UUID network, LogisticsNodeEntity node, int index) {
         this.network = network;
@@ -113,6 +114,15 @@ final class ScanLane {
         return ChunkPos.rangeClosed(new ChunkPos(pos.offset(-around, 0, -around)),
                 new ChunkPos(pos.offset(around, 0, around)))
                 .allMatch(chunk -> chunks.getChunkNow(chunk.x, chunk.z) != null);
+    }
+
+    // Types its block can handle
+    int capable(TransferCapabilityCache caps) {
+        if (capable < 0) {
+            if (!CreateCompat.isResolved(node) || !loaded(node, NEIGHBOR_READS)) return 0;
+            capable = StorageContents.types(node, sends(), caps);
+        }
+        return capable;
     }
 
     TransferEngine.ImportTarget target() {
