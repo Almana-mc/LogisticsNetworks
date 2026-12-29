@@ -23,6 +23,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.fluids.FluidStack;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -66,6 +67,19 @@ public record RecipeCardData(List<Ingredient> ingredients, Optional<StackSnapsho
         return stack.getOrDefault(LogisticsDataComponents.RECIPE_CARD.get(), EMPTY);
     }
 
+    public static boolean isRecipe(ItemStack stack) {
+        return stack.has(LogisticsDataComponents.RECIPE_CARD.get());
+    }
+
+    // Patch lookup, no stack copy
+    public static boolean isRecipe(@Nullable StackSnapshot snapshot) {
+        if (snapshot == null) {
+            return false;
+        }
+        Optional<?> data = snapshot.components().get(LogisticsDataComponents.RECIPE_CARD.get());
+        return data != null && data.isPresent();
+    }
+
     public long amount(Kind kind) {
         long total = 0;
         for (Ingredient ingredient : ingredients) {
@@ -82,18 +96,6 @@ public record RecipeCardData(List<Ingredient> ingredients, Optional<StackSnapsho
             list.add(value);
         }
         return new RecipeCardData(list, output, blocking).sanitized();
-    }
-
-    public RecipeCardData withoutIngredient(int index) {
-        List<Ingredient> list = new ArrayList<>(ingredients);
-        if (index < list.size()) {
-            list.remove(index);
-        }
-        return new RecipeCardData(list, output, blocking);
-    }
-
-    public RecipeCardData withOutput(Optional<StackSnapshot> value) {
-        return new RecipeCardData(ingredients, value, blocking).sanitized();
     }
 
     public RecipeCardData withBlocking(boolean value) {
@@ -158,11 +160,6 @@ public record RecipeCardData(List<Ingredient> ingredients, Optional<StackSnapsho
 
         public static Ingredient ofItem(ItemStack stack, int count) {
             return new Ingredient(Optional.of(StackSnapshot.of(stack.copyWithCount(1))), Optional.empty(),
-                    Optional.empty(), Optional.empty(), count);
-        }
-
-        public static Ingredient ofTag(ResourceLocation tag, int count) {
-            return new Ingredient(Optional.empty(), Optional.of(TagKey.create(Registries.ITEM, tag)),
                     Optional.empty(), Optional.empty(), count);
         }
 

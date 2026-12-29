@@ -335,7 +335,7 @@ final class LnetEntryText {
             } else if (part.startsWith("where ")) {
                 where = readWhere(part.substring("where ".length()));
             } else if (part.startsWith("side ")) {
-                side = LnetRecipeText.readSide(part.substring("side ".length()).trim());
+                side = readSide(part.substring("side ".length()).trim());
             } else if (part.equals("strict")) {
                 strict = Optional.of(true);
             } else if (part.equals("not strict")) {
@@ -568,5 +568,14 @@ final class LnetEntryText {
 
     static int stockOf(GeneralFilterEntry entry) {
         return entry.counts().stock() != 0 ? entry.counts().stock() : entry.counts().amount();
+    }
+
+    static IoSide readSide(String key) throws IOException {
+        for (IoSide side : IoSide.values()) {
+            if (side.key().equals(key)) {
+                return side;
+            }
+        }
+        throw new IOException("bad side '" + key + "'");
     }
 }

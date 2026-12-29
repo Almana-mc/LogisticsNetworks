@@ -18,7 +18,6 @@ public record UpdateChannelPayload(
         int modeOrdinal,
         int types,
         List<Integer> batches,
-        int recipeSets,
         int tickDelay,
         int directionOrdinal,
         int redstoneModeOrdinal,
@@ -39,7 +38,7 @@ public record UpdateChannelPayload(
             batches.add(channel.getBatch(type));
         }
         return new UpdateChannelPayload(entityId, channelIndex, channel.isEnabled(), channel.getMode().ordinal(),
-                channel.getTypes(), batches, channel.getRecipeSets(), channel.getTickDelay(),
+                channel.getTypes(), batches, channel.getTickDelay(),
                 channel.getIoSide().ordinal(),
                 channel.getRedstoneMode().ordinal(), channel.getDistributionMode().ordinal(),
                 channel.getFilterMode().ordinal(), channel.getPriority(), channel.isResourceRoundRobin());
@@ -57,7 +56,7 @@ public record UpdateChannelPayload(
         }
         return new UpdateChannelPayload(entityId, channelIndex, enabled, mode, types, batches,
                 buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
-                buf.readVarInt(), buf.readVarInt(), buf.readBoolean());
+                buf.readVarInt(), buf.readBoolean());
     }
 
     public static void write(FriendlyByteBuf buf, UpdateChannelPayload payload) {
@@ -69,7 +68,6 @@ public record UpdateChannelPayload(
         for (int i = 0; i < ChannelType.values().length; i++) {
             buf.writeVarInt(i < payload.batches.size() ? payload.batches.get(i) : 0);
         }
-        buf.writeVarInt(payload.recipeSets);
         buf.writeVarInt(payload.tickDelay);
         buf.writeVarInt(payload.directionOrdinal);
         buf.writeVarInt(payload.redstoneModeOrdinal);

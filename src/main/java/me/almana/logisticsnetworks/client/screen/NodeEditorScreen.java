@@ -14,10 +14,10 @@ import me.almana.logisticsnetworks.filter.FilterItemData;
 import me.almana.logisticsnetworks.filter.ModFilterData;
 import me.almana.logisticsnetworks.filter.NameFilterData;
 import me.almana.logisticsnetworks.filter.VirtualFilterType;
+import me.almana.logisticsnetworks.integration.storage.LinkedStorage;
 import me.almana.logisticsnetworks.registration.ModTags;
 import me.almana.logisticsnetworks.integration.guideme.GuideMeCompat;
 import me.almana.logisticsnetworks.entity.LogisticsNodeEntity;
-import me.almana.logisticsnetworks.item.RecipeCardItem;
 import me.almana.logisticsnetworks.menu.NodeMenu;
 import me.almana.logisticsnetworks.network.AddNodeFilterItemPayload;
 import me.almana.logisticsnetworks.network.AssignNetworkPayload;
@@ -267,7 +267,7 @@ public class NodeEditorScreen<T extends NodeMenu> extends AbstractContainerScree
         }
         if (!storageUpgradePicker.isOpen()) {
             this.renderTooltip(g, mx, my);
-            if (currentPage == Page.NETWORK_SELECT && isInCreateNetwork(mx, my)) {
+            if (currentPage == Page.NETWORK_SELECT && networkNameField != null && isInCreateNetwork(mx, my)) {
                 List<Component> tip = new ArrayList<>(List.of(Component.translatable("gui.logisticsnetworks.create_network")));
                 if (networkNameField.getValue().isBlank()) {
                     tip.add(Component.translatable("gui.logisticsnetworks.create_network.name_required")
@@ -1633,7 +1633,7 @@ public class NodeEditorScreen<T extends NodeMenu> extends AbstractContainerScree
                         if (!carried.isEmpty() && !carried.is(ModTags.FILTERS)
                                 && isFilterSlotItemAddable(i)) {
                             ClickSound.play();
-                            addItemToFilterSlot(i, carried);
+                            addItemToFilterSlot(i, action == 0 ? LinkedStorage.readPatternRecipe(carried, node.level()) : carried);
                             return true;
                         }
                         ItemStack current = channel.getFilterItem(i);
@@ -1836,23 +1836,8 @@ public class NodeEditorScreen<T extends NodeMenu> extends AbstractContainerScree
             }
 
             @Override
-            public int recipeSets() {
-                return ch.getRecipeSets();
-            }
-
-            @Override
-            public void setRecipeSets(int value) {
-                ch.setRecipeSets(value);
-            }
-
-            @Override
             public boolean exporting() {
                 return ch.getMode() == ChannelMode.EXPORT;
-            }
-
-            @Override
-            public boolean hasCard() {
-                return RecipeCardItem.anyIn(ch.getFilterItems());
             }
 
             @Override

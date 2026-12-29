@@ -22,13 +22,13 @@ import me.almana.logisticsnetworks.filter.NameFilterData;
 import me.almana.logisticsnetworks.filter.VirtualFilterType;
 import me.almana.logisticsnetworks.integration.ars.ArsCompat;
 import me.almana.logisticsnetworks.integration.guideme.GuideMeCompat;
+import me.almana.logisticsnetworks.integration.storage.LinkedStorage;
 import me.almana.logisticsnetworks.integration.mekanism.MekanismCompat;
 import me.almana.logisticsnetworks.menu.ClipboardMenu;
 import me.almana.logisticsnetworks.network.RequestChannelListPayload;
 import me.almana.logisticsnetworks.network.DeleteNetworkLabelPayload;
 import me.almana.logisticsnetworks.network.RequestNetworkLabelsPayload;
 import me.almana.logisticsnetworks.network.SetComputerWrenchClipboardPayload;
-import me.almana.logisticsnetworks.item.RecipeCardItem;
 import me.almana.logisticsnetworks.network.SyncNetworkListPayload;
 import me.almana.logisticsnetworks.registration.ModTags;
 import me.almana.logisticsnetworks.registration.Registration;
@@ -734,7 +734,7 @@ public class ClipboardScreen extends AbstractContainerScreen<ClipboardMenu> impl
                 ItemStack carried = menu.getCarried();
                 if (!carried.isEmpty() && !carried.is(ModTags.FILTERS)) {
                     ClickSound.play();
-                    addItemToFilterSlot(slot, carried);
+                    addItemToFilterSlot(slot, action == 0 ? LinkedStorage.readPatternRecipe(carried, minecraft.level) : carried);
                     return true;
                 }
                 ItemStack filter = config().getFilterItem(selectedChannel, slot);
@@ -1091,27 +1091,8 @@ public class ClipboardScreen extends AbstractContainerScreen<ClipboardMenu> impl
             }
 
             @Override
-            public int recipeSets() {
-                return config().getChannelRecipeSets(channel);
-            }
-
-            @Override
-            public void setRecipeSets(int value) {
-                config().setChannelRecipeSets(channel, value);
-            }
-
-            @Override
             public boolean exporting() {
                 return config().getChannelMode(channel) == ChannelMode.EXPORT;
-            }
-
-            @Override
-            public boolean hasCard() {
-                ItemStack[] stacks = new ItemStack[getFilterSlotCount()];
-                for (int slot = 0; slot < stacks.length; slot++) {
-                    stacks[slot] = config().getFilterItem(channel, slot);
-                }
-                return RecipeCardItem.anyIn(stacks);
             }
 
             @Override

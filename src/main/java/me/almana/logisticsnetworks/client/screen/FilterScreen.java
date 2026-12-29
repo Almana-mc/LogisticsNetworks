@@ -16,7 +16,6 @@ import me.almana.logisticsnetworks.filter.NameMatchScope;
 import me.almana.logisticsnetworks.filter.NbtFilterData;
 import me.almana.logisticsnetworks.filter.NbtPath;
 import me.almana.logisticsnetworks.integration.mekanism.MekanismCompat;
-import me.almana.logisticsnetworks.item.RecipeCardItem;
 import me.almana.logisticsnetworks.menu.FilterMenu;
 import me.almana.logisticsnetworks.network.ModifyFilterModPayload;
 import me.almana.logisticsnetworks.network.OpenNodeMenuPayload;
@@ -446,15 +445,17 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
 
     @Override
     protected void renderSlot(GuiGraphics g, Slot slot) {
-        if (slot.index < menu.getFilterSlots() && RecipeCardItem.is(slot.getItem())) {
-            List<RecipeCardData.Ingredient> inputs = RecipeCardData.of(slot.getItem()).ingredients();
-            if (!inputs.isEmpty()) {
-                RecipeCardCells.icon(g, inputs.get((int) (System.currentTimeMillis() / 1000 % inputs.size())),
-                        slot.x, slot.y);
-                return;
-            }
-        }
         super.renderSlot(g, slot);
+        if (slot.index >= menu.getFilterSlots() || !RecipeCardData.isRecipe(slot.getItem()))
+            return;
+        RecipeCardData.of(slot.getItem()).output().ifPresent(output -> {
+            // Half size, above item
+            g.pose().pushPose();
+            g.pose().translate(slot.x + 8, slot.y + 8, 200);
+            g.pose().scale(0.5F, 0.5F, 1F);
+            g.renderItem(output.toStack(), 0, 0);
+            g.pose().popPose();
+        });
     }
 
     private void renderStandardFilterGrid(GuiGraphics g, int mx, int my) {
@@ -526,7 +527,7 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
         int[] counts = new int[FilterTargetType.values().length];
         int cards = 0;
         for (int i = 0; i < menu.getFilterSlots() && i < menu.slots.size(); i++) {
-            if (RecipeCardItem.is(menu.slots.get(i).getItem())) cards++;
+            if (RecipeCardData.isRecipe(menu.slots.get(i).getItem())) cards++;
             else if (hasEntryInSlot(i)) counts[menu.getEntryKind(i).ordinal()]++;
         }
         List<String> parts = new ArrayList<>();
@@ -1466,7 +1467,7 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
             int hoveredSlot = getHoveredFilterSlot((int) mx, (int) my);
             if (hoveredSlot >= 0) {
                 ClickSound.play();
-                if (RecipeCardItem.is(menu.slots.get(hoveredSlot).getItem())) {
+                if (RecipeCardData.isRecipe(menu.slots.get(hoveredSlot).getItem())) {
                     editRecipeCard(hoveredSlot);
                 } else {
                     tagEditSlot = -1;
@@ -3007,7 +3008,7 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
 
         String tag = menu.getEntryTag(slot);
         ItemStack slotItem = slot < menu.slots.size() ? menu.slots.get(slot).getItem() : ItemStack.EMPTY;
-        if (RecipeCardItem.is(slotItem)) {
+        if (RecipeCardData.isRecipe(slotItem)) {
             lines.addAll(getTooltipFromItem(minecraft, slotItem));
             if (menu.isBoundFilter() && menu.getGraphContext() == null) {
                 lines.add(Component.translatable("tooltip.logisticsnetworks.recipe_card.edit",

@@ -28,6 +28,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.event.AddPackFindersEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
@@ -98,6 +99,11 @@ public class ClientEventHandler {
     @SubscribeEvent
     public static void clientLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         NodeGraphScreen.clearSession();
+    }
+
+    @SubscribeEvent
+    public static void clientLevelUnload(LevelEvent.Unload event) {
+        if (event.getLevel().isClientSide()) LogisticsNodeRenderer.clearLevelCache();
     }
 
     @SubscribeEvent

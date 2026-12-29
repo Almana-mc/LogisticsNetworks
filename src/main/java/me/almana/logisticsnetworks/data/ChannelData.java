@@ -65,9 +65,8 @@ public class ChannelData {
 
     private boolean enabled;
     private ChannelMode mode = ChannelMode.IMPORT;
-    private int types = ChannelType.ALL;
+    private int types = ChannelType.ITEM.bit();
     private final int[] batches = new int[ChannelType.values().length];
-    private int recipeSets;
     private int tickDelay = 20;
     private IoSide ioDirection = IoSide.UP;
     private RedstoneMode redstoneMode = RedstoneMode.IGNORED;
@@ -80,6 +79,7 @@ public class ChannelData {
     private transient FluidResourceOrder.Cursor fluidResourceCursor;
     private final transient PriorityRobin.Cursor[] robinCursors = new PriorityRobin.Cursor[ChannelType.values().length];
     private transient PriorityRobin.Cursor recipeRobinCursor;
+    private final transient long[] recipeSpent = new long[ChannelType.values().length];
 
     private final ItemStack[] filterItems = new ItemStack[FILTER_SIZE];
     private final transient ChannelTelemetry telemetry = new ChannelTelemetry();
@@ -100,7 +100,6 @@ public class ChannelData {
         for (ChannelType type : ChannelType.values()) {
             channel.setBatch(type, settings.batches().get(type.ordinal()));
         }
-        channel.setRecipeSets(settings.recipeSets());
         channel.setTickDelay(settings.tickDelay());
         channel.setIoSide(settings.direction().orElse(IoSide.ALL));
         channel.setRedstoneMode(settings.redstoneMode());
@@ -114,7 +113,7 @@ public class ChannelData {
     }
 
     private ChannelState settings() {
-        return new ChannelState(enabled, mode, types, Arrays.stream(batches).boxed().toList(), recipeSets,
+        return new ChannelState(enabled, mode, types, Arrays.stream(batches).boxed().toList(),
                 tickDelay, Optional.of(ioDirection), redstoneMode, distributionMode, filterMode, priority,
                 name, resourceRoundRobin);
     }
@@ -195,14 +194,6 @@ public class ChannelData {
 
     public void setBatch(ChannelType type, int batch) {
         batches[type.ordinal()] = Math.max(0, batch);
-    }
-
-    public int getRecipeSets() {
-        return recipeSets;
-    }
-
-    public void setRecipeSets(int sets) {
-        recipeSets = Math.max(0, sets);
     }
 
     public int getTickDelay() {
@@ -308,6 +299,16 @@ public class ChannelData {
         recipeRobinCursor = cursor;
     }
 
+    public void setRecipeSpent(ChannelType type, long amount) {
+        recipeSpent[type.ordinal()] = amount;
+    }
+
+    public long takeRecipeSpent(ChannelType type) {
+        long spent = recipeSpent[type.ordinal()];
+        recipeSpent[type.ordinal()] = 0;
+        return spent;
+    }
+
     public void setPriority(int priority) {
         this.priority = Math.max(-99, Math.min(99, priority));
     }
@@ -349,11 +350,11 @@ public class ChannelData {
         resetResourceRotation();
         Arrays.fill(robinCursors, null);
         recipeRobinCursor = null;
+        Arrays.fill(recipeSpent, 0);
         this.enabled = source.enabled;
         this.mode = source.mode;
         this.types = source.types;
         System.arraycopy(source.batches, 0, this.batches, 0, this.batches.length);
-        this.recipeSets = source.recipeSets;
         setTickDelay(source.tickDelay);
         this.ioDirection = source.ioDirection;
         this.redstoneMode = source.redstoneMode;

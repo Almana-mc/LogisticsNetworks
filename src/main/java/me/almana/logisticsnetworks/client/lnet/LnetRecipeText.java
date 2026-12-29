@@ -6,7 +6,6 @@ import me.almana.logisticsnetworks.component.RecipeCardData;
 import me.almana.logisticsnetworks.component.StackSnapshot;
 import me.almana.logisticsnetworks.data.IoSide;
 import me.almana.logisticsnetworks.filter.SlotExpressionUtil;
-import me.almana.logisticsnetworks.item.RecipeCardItem;
 import me.almana.logisticsnetworks.registration.Registration;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
@@ -28,10 +27,6 @@ final class LnetRecipeText {
     private static final Pattern SIDE = Pattern.compile("(.+) side ([a-z]+)");
 
     private LnetRecipeText() {
-    }
-
-    static boolean isCard(GeneralFilterEntry entry) {
-        return entry.item() != null && entry.item().item().value() instanceof RecipeCardItem;
     }
 
     static GeneralFilterEntry cardEntry(ItemStack card, int slot) {
@@ -65,8 +60,8 @@ final class LnetRecipeText {
             throw new IOException("more than " + RecipeCardData.MAX_INGREDIENTS + " ingredients");
         }
         ItemStack card = new ItemStack(Registration.RECIPE_CARD.get());
-        card.set(LogisticsDataComponents.RECIPE_CARD.get(), new RecipeCardData(ingredients, output, blocking));
-        return RecipeCardItem.stamp(card);
+        card.set(LogisticsDataComponents.RECIPE_CARD.get(), new RecipeCardData(ingredients, output, blocking).sanitized());
+        return card;
     }
 
     private static RecipeCardData.Ingredient readIngredient(String text, HolderLookup.Provider registries)
@@ -106,7 +101,7 @@ final class LnetRecipeText {
         Optional<IoSide> side = Optional.empty();
         Matcher sided = SIDE.matcher(rest);
         if (sided.matches()) {
-            side = Optional.of(readSide(sided.group(2)));
+            side = Optional.of(LnetEntryText.readSide(sided.group(2)));
             rest = sided.group(1).trim();
         }
         boolean split = rest.endsWith(" split");
@@ -148,15 +143,6 @@ final class LnetRecipeText {
         return ingredient.withSlots(slots).withSplit(split).withSide(side).withNbt(nbt);
     }
 
-    static IoSide readSide(String key) throws IOException {
-        for (IoSide side : IoSide.values()) {
-            if (side.key().equals(key)) {
-                return side;
-            }
-        }
-        throw new IOException("bad side '" + key + "'");
-    }
-
     private static List<Integer> readSlots(String expression) throws IOException {
         BitSet bits = SlotExpressionUtil.parseMask(expression);
         if (bits == null || bits.isEmpty()) {
@@ -178,49 +164,5 @@ final class LnetRecipeText {
             throw new IOException("output count must be 1 to " + Item.ABSOLUTE_MAX_STACK_SIZE);
         }
         return StackSnapshot.of(stack.copyWithCount(count));
-    }
-
-    static String writeCard(RecipeCardData card, HolderLookup.Provider registries) {
-        List<String> parts = new ArrayList<>();
-        for (RecipeCardData.Ingredient ingredient : card.ingredients()) {
-            parts.add(writeIngredient(ingredient, registries));
-        }
-        StringBuilder out = new StringBuilder(String.join(", ", parts));
-        card.output().ifPresent(output -> out.append(" -> ").append(output.count()).append(' ')
-                .append(LnetEntryText.writeItem(output.toStack().copyWithCount(1), registries)));
-        if (card.blocking()) {
-            out.append(", blocking");
-        }
-        return out.toString();
-    }
-
-    private static String writeIngredient(RecipeCardData.Ingredient ingredient, HolderLookup.Provider registries) {
-        StringBuilder out = new StringBuilder(writeResource(ingredient, registries));
-        if (!ingredient.slots().isEmpty()) {
-            out.append(" slots ").append(SlotExpressionUtil.formatSlots(ingredient.slots()).replace(", ", " "));
-        }
-        if (ingredient.split()) {
-            out.append(" split");
-        }
-        ingredient.side().ifPresent(side -> out.append(" side ").append(side.key()));
-        List<String> nbt = new ArrayList<>();
-        LnetEntryText.writeNbt(ingredient.nbt(), nbt);
-        nbt.forEach(part -> out.append(' ').append(part));
-        return out.toString();
-    }
-
-    private static String writeResource(RecipeCardData.Ingredient ingredient, HolderLookup.Provider registries) {
-        if (ingredient.fluid().isPresent()) {
-            return ingredient.count() + "mb " + LnetEntryText.shortId(ingredient.fluid().get());
-        }
-        if (ingredient.chemical().isPresent()) {
-            return ingredient.count() + "mb chemical " + ingredient.chemical().get();
-        }
-        if (ingredient.tag().isPresent()) {
-            return ingredient.count() + " #" + LnetEntryText.shortId(ingredient.tag().get().location().toString());
-        }
-        return ingredient.count() + " "
-                + LnetEntryText.writeItem(ingredient.item().map(StackSnapshot::toStack).orElse(ItemStack.EMPTY),
-                registries);
     }
 }

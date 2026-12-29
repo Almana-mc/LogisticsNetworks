@@ -412,8 +412,8 @@ public final class LegacyComponentMigration {
             area = Optional.of(new WrenchMassPlacement.Area(first, second));
         }
 
-        Optional<ResourceLocation> selectedBlock = Optional.ofNullable(
-                ResourceLocation.tryParse(root.getString("mass_selected_block")));
+        List<ResourceLocation> selectedBlocks = Optional.ofNullable(
+                ResourceLocation.tryParse(root.getString("mass_selected_block"))).map(List::of).orElse(List.of());
         List<GlobalPos> selections = new ArrayList<>();
         for (Tag value : root.getList("mass_selections", Tag.TAG_COMPOUND)) {
             if (!(value instanceof CompoundTag entry)) {
@@ -425,7 +425,7 @@ public final class LegacyComponentMigration {
                         BlockPos.of(entry.getLong("pos"))));
             }
         }
-        return new WrenchMassPlacement(area, selectedBlock, selections);
+        return new WrenchMassPlacement(area, selectedBlocks, selections);
     }
 
     private static boolean clipboardHasItems(CompoundTag clipboard) {

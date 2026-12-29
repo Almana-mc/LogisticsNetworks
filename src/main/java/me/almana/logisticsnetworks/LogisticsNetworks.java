@@ -36,6 +36,7 @@ import me.almana.logisticsnetworks.network.SetFilterEntrySidePayload;
 import me.almana.logisticsnetworks.network.SetFilterEntrySlotMappingPayload;
 import me.almana.logisticsnetworks.network.SetFilterEntryTagPayload;
 import me.almana.logisticsnetworks.network.SetChannelNamePayload;
+import me.almana.logisticsnetworks.network.NetworkScanActionPayload;
 import me.almana.logisticsnetworks.network.OpenNodeMenuPayload;
 import me.almana.logisticsnetworks.network.OpenNodeFilterPayload;
 import me.almana.logisticsnetworks.network.SetFilterFluidEntryPayload;
@@ -73,6 +74,7 @@ import me.almana.logisticsnetworks.network.SyncTelemetryPayload;
 import me.almana.logisticsnetworks.network.SyncFilterScanResultPayload;
 import me.almana.logisticsnetworks.network.SyncNetworkLabelsPayload;
 import me.almana.logisticsnetworks.network.SyncNetworkNodesPayload;
+import me.almana.logisticsnetworks.network.SyncNetworkScanPayload;
 import me.almana.logisticsnetworks.network.SyncModifierKeysPayload;
 import me.almana.logisticsnetworks.network.ToggleNodeVisibilityPayload;
 import me.almana.logisticsnetworks.network.ToggleComputerPinnedNetworkPayload;
@@ -166,7 +168,7 @@ public class LogisticsNetworks {
         }
 
         private void registerPayloads(final RegisterPayloadHandlersEvent event) {
-                final var registrar = event.registrar(MOD_ID).versioned("24");
+                final var registrar = event.registrar(MOD_ID).versioned("27");
 
                 // Client -> Server
                 registrar.playToServer(UpdateChannelPayload.TYPE, UpdateChannelPayload.STREAM_CODEC,
@@ -303,6 +305,8 @@ public class LogisticsNetworks {
                 registrar.playToServer(InstallStorageUpgradePayload.TYPE,
                                 InstallStorageUpgradePayload.STREAM_CODEC,
                                 ServerPayloadHandler::handleInstallStorageUpgrade);
+                registrar.playToServer(NetworkScanActionPayload.TYPE, NetworkScanActionPayload.STREAM_CODEC,
+                                NetworkScanActionPayload::handle);
 
                 registrar.playToServer(RequestOpenGraphPayload.TYPE, RequestOpenGraphPayload.STREAM_CODEC,
                                 GraphPayloadHandler::handleOpen);
@@ -350,5 +354,7 @@ public class LogisticsNetworks {
                 registrar.playToClient(SyncQueuedNodePlacementPayload.TYPE,
                                 SyncQueuedNodePlacementPayload.STREAM_CODEC,
                                 ClientPayloadHandler::handleSyncQueuedNodePlacement);
+                registrar.playToClient(SyncNetworkScanPayload.TYPE, SyncNetworkScanPayload.STREAM_CODEC,
+                                ClientPayloadHandler::handleSyncNetworkScan);
         }
 }

@@ -30,6 +30,7 @@ final class LnetChannelText {
     private static final Pattern RESOURCE = Pattern.compile("(max|\\d+)(mb)? (items?|fluids|energy|chemicals|source)");
     private static final Pattern EVERY = Pattern.compile("every (\\d+) ticks?");
     private static final Pattern PRIORITY = Pattern.compile("priority (-?\\d+)");
+    // Old recipe sets ignored
     private static final Pattern RECIPE_SETS = Pattern.compile("(\\d+) recipe sets?");
     private static final List<String> WORDS = List.of("items", "fluids", "energy", "chemicals", "source");
     private static final int LINE_WIDTH = 100;
@@ -47,7 +48,6 @@ final class LnetChannelText {
         private boolean enabled = true;
         private int types;
         private final int[] batches = new int[ChannelType.values().length];
-        private int recipeSets;
         private int tickDelay = 20;
         private IoSide side = IoSide.UP;
         private RedstoneMode redstone = RedstoneMode.IGNORED;
@@ -84,7 +84,7 @@ final class LnetChannelText {
             if (droppedFilter) {
                 types = 0;
             }
-            return new ChannelState(enabled, mode, types, Arrays.stream(batches).boxed().toList(), recipeSets,
+            return new ChannelState(enabled, mode, types, Arrays.stream(batches).boxed().toList(),
                     tickDelay, Optional.of(side), redstone, distribution, filterMode, priority, name, rotate);
         }
 
@@ -162,9 +162,7 @@ final class LnetChannelText {
                 if (priority < -99 || priority > 99) {
                     throw new IOException("priority must be -99 to 99");
                 }
-            } else if (sets.matches()) {
-                recipeSets = LnetEntryText.number(sets.group(1));
-            } else {
+            } else if (!sets.matches()) {
                 throw new IOException("unknown clause '" + clause + "'");
             }
         }
@@ -341,9 +339,6 @@ final class LnetChannelText {
         }
         if (state.filterMode() == FilterMode.MATCH_ALL) {
             out.add("match all filters");
-        }
-        if (state.recipeSets() > 0) {
-            out.add(state.recipeSets() + (state.recipeSets() == 1 ? " recipe set" : " recipe sets"));
         }
         if (!state.enabled()) {
             out.add("off");

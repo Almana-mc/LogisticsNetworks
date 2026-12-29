@@ -44,11 +44,6 @@ final class IngredientDetailHost implements EntryDetailPage.Host {
         frozen = false;
     }
 
-    // Row may have moved
-    void freeze() {
-        frozen = true;
-    }
-
     boolean frozen() {
         return frozen;
     }
@@ -66,7 +61,6 @@ final class IngredientDetailHost implements EntryDetailPage.Host {
         RecipeCardData.Ingredient next = edit.apply(ingredient(entry));
         screen.getMenu().edit(data -> data.withIngredient(entry, next));
         frozen = screen.getMenu().data().ingredients().size() < size;
-        screen.edited();
     }
 
     private void changeNbt(int entry, UnaryOperator<GeneralFilterEntry.NbtConstraints> edit) {
@@ -96,7 +90,7 @@ final class IngredientDetailHost implements EntryDetailPage.Host {
 
     @Override
     public boolean shows(Part part) {
-        return false;
+        return part == Part.BATCH;
     }
 
     @Override
@@ -192,7 +186,7 @@ final class IngredientDetailHost implements EntryDetailPage.Host {
 
     @Override
     public int batch(int entry) {
-        return 0;
+        return ingredient(entry).count();
     }
 
     @Override
@@ -202,6 +196,7 @@ final class IngredientDetailHost implements EntryDetailPage.Host {
 
     @Override
     public void setAmounts(int entry, int batch, int stock) {
+        if (batch >= 1) change(entry, ingredient -> ingredient.withCount(batch));
     }
 
     @Override

@@ -1,28 +1,21 @@
 package me.almana.logisticsnetworks.client.screen;
 
 import me.almana.logisticsnetworks.LogisticsNetworks;
-import me.almana.logisticsnetworks.client.ClientControls;
 import me.almana.logisticsnetworks.client.FilterResourceRenderer;
 import me.almana.logisticsnetworks.component.RecipeCardData;
-import me.almana.logisticsnetworks.integration.mekanism.MekanismCompat;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.fluids.FluidUtil;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 
 final class RecipeCardCells {
 
-    static final int COLOR_SLOT = 0xFF2A2A2A;
+    private static final int COLOR_SLOT = 0xFF2A2A2A;
     static final int COLOR_SLOT_BORDER = 0xFF444444;
     static final int COLOR_BTN = 0xFF2E2E2E;
     static final int COLOR_BTN_ON = 0xFF2E5E2E;
@@ -37,9 +30,9 @@ final class RecipeCardCells {
     private static final int CELL_W = 88;
     private static final int CELL_H = 20;
     static final int TAG_X = 52;
-    static final int EDIT_X = 72;
-    static final int ITEM_BOX_W = 26;
-    static final int AMOUNT_BOX_W = 36;
+    private static final int EDIT_X = 72;
+    private static final int ITEM_BOX_W = 26;
+    private static final int AMOUNT_BOX_W = 36;
 
     private RecipeCardCells() {
     }
@@ -61,7 +54,7 @@ final class RecipeCardCells {
         graphics.fill(x, y, x + 16, y + 16, COLOR_SLOT);
     }
 
-    static void icon(GuiGraphics graphics, RecipeCardData.Ingredient ingredient, int x, int y) {
+    private static void icon(GuiGraphics graphics, RecipeCardData.Ingredient ingredient, int x, int y) {
         boolean drawn = switch (ingredient.kind()) {
             case FLUID -> FilterResourceRenderer.renderFluid(graphics, ingredient.fluidStack(FluidType.BUCKET_VOLUME), x, y);
             case CHEMICAL -> FilterResourceRenderer.renderChemical(graphics, ingredient.chemical().orElseThrow(), x, y);
@@ -94,17 +87,10 @@ final class RecipeCardCells {
         return -1;
     }
 
-    static List<Component> tooltip(@Nullable RecipeCardData.Ingredient ingredient) {
-        Component hint = Component.translatable("gui.logisticsnetworks.recipe_card.contents_hint",
-                ClientControls.MODIFIER_1.getTranslatedKeyMessage())
-                .withStyle(ChatFormatting.GRAY);
-        if (ingredient == null) return List.of(hint);
+    static List<Component> tooltip(RecipeCardData.Ingredient ingredient) {
         List<Component> lines = new ArrayList<>();
         lines.add(ingredient.label());
         ingredient.settingLabels().forEach(label -> lines.add(label.withStyle(ChatFormatting.GRAY)));
-        lines.add(Component.translatable("gui.logisticsnetworks.recipe_card.remove_hint")
-                .withStyle(ChatFormatting.GRAY));
-        lines.add(hint);
         return lines;
     }
 
@@ -119,31 +105,8 @@ final class RecipeCardCells {
         return lines;
     }
 
-    static EditBox countBox(Font font, int x, int y) {
-        EditBox box = new EditBox(font, x + 21, y + 5, ITEM_BOX_W, 10, Component.empty());
-        box.setBordered(false);
-        box.setTextColor(COLOR_TEXT);
-        box.setFilter(value -> value.isEmpty() || value.matches("\\d+"));
-        return box;
-    }
-
-    static void fit(EditBox box, RecipeCardData.Ingredient ingredient) {
-        boolean item = ingredient.kind() == RecipeCardData.Kind.ITEM;
-        box.setWidth(item ? ITEM_BOX_W : AMOUNT_BOX_W);
-        box.setMaxLength(item ? 4 : 7);
-    }
-
-    static RecipeCardData.Ingredient contents(ItemStack stack) {
-        FluidStack fluid = FluidUtil.getFluidContained(stack).orElse(FluidStack.EMPTY);
-        String chemical = MekanismCompat.getChemicalIdFromItem(stack);
-        if (!fluid.isEmpty()) return RecipeCardData.Ingredient.ofFluid(fluid);
-        if (chemical != null) return RecipeCardData.Ingredient.ofChemical(chemical, FluidType.BUCKET_VOLUME);
-        return RecipeCardData.Ingredient.ofItem(stack, stack.getCount());
-    }
-
-    static void cell(GuiGraphics graphics, Font font, int x, int y, @Nullable RecipeCardData.Ingredient ingredient) {
+    static void cell(GuiGraphics graphics, Font font, int x, int y, RecipeCardData.Ingredient ingredient) {
         slot(graphics, x, y);
-        if (ingredient == null) return;
         icon(graphics, ingredient, x, y);
         boolean item = ingredient.kind() == RecipeCardData.Kind.ITEM;
         int boxW = item ? ITEM_BOX_W : AMOUNT_BOX_W;
@@ -155,6 +118,7 @@ final class RecipeCardCells {
         }
         graphics.fill(x + 18, y + 2, x + 22 + boxW, y + 14, COLOR_SLOT_BORDER);
         graphics.fill(x + 19, y + 3, x + 21 + boxW, y + 13, COLOR_SLOT);
+        graphics.drawString(font, Integer.toString(ingredient.count()), x + 21, y + 4, COLOR_TEXT, false);
         if (item) button(graphics, font, x + TAG_X, y + 1, 14, COLOR_BTN, Component.literal("#"));
         else graphics.drawString(font, "mB", x + 24 + boxW, y + 4, COLOR_MUTED, false);
         button(graphics, font, x + EDIT_X, y + 1, 14, ingredient.customized() ? COLOR_BTN_ON : COLOR_BTN,

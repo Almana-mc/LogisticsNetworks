@@ -5,6 +5,7 @@ import me.almana.logisticsnetworks.client.screen.ComputerScreen;
 import me.almana.logisticsnetworks.client.screen.ClipboardScreen;
 import me.almana.logisticsnetworks.client.screen.FilterScreen;
 import me.almana.logisticsnetworks.client.screen.MassPlacementScreen;
+import me.almana.logisticsnetworks.client.screen.NetworkDebugScreen;
 import me.almana.logisticsnetworks.client.screen.NodeEditorScreen;
 import me.almana.logisticsnetworks.client.screen.NodeGraphScreen;
 import me.almana.logisticsnetworks.client.screen.ServerRackScreen;
@@ -52,6 +53,10 @@ public class ClientPayloadHandler {
                 screen.receiveState(payload);
             }
         });
+    }
+
+    public static void handleSyncNetworkScan(SyncNetworkScanPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> NetworkDebugScreen.receive(payload));
     }
 
     public static void handleSyncNetworkGraph(SyncNetworkGraphPayload payload, IPayloadContext context) {

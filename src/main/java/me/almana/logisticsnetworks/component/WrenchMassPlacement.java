@@ -11,25 +11,26 @@ import java.util.Optional;
 
 public record WrenchMassPlacement(
         Optional<Area> area,
-        Optional<ResourceLocation> selectedBlock,
+        List<ResourceLocation> selectedBlocks,
         List<GlobalPos> selections) {
 
     public static final WrenchMassPlacement EMPTY = new WrenchMassPlacement(
-            Optional.empty(), Optional.empty(), List.of());
+            Optional.empty(), List.of(), List.of());
     public static final Codec<WrenchMassPlacement> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Area.CODEC.optionalFieldOf("area").forGetter(WrenchMassPlacement::area),
-            ResourceLocation.CODEC.optionalFieldOf("selected_block").forGetter(WrenchMassPlacement::selectedBlock),
+            ResourceLocation.CODEC.listOf().optionalFieldOf("selected_blocks", List.of())
+                    .forGetter(WrenchMassPlacement::selectedBlocks),
             GlobalPos.CODEC.listOf().optionalFieldOf("selections", List.of()).forGetter(WrenchMassPlacement::selections)
     ).apply(instance, WrenchMassPlacement::new));
 
     public WrenchMassPlacement {
         area = area == null ? Optional.empty() : area;
-        selectedBlock = selectedBlock == null ? Optional.empty() : selectedBlock;
+        selectedBlocks = List.copyOf(selectedBlocks);
         selections = List.copyOf(selections);
     }
 
     public boolean isEmpty() {
-        return area.isEmpty() && selectedBlock.isEmpty() && selections.isEmpty();
+        return area.isEmpty() && selectedBlocks.isEmpty() && selections.isEmpty();
     }
 
     public record Area(GlobalPos first, Optional<BlockPos> second) {
