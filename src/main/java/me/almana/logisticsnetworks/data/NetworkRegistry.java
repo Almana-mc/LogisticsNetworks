@@ -12,6 +12,7 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -31,6 +32,7 @@ public class NetworkRegistry extends SavedData {
     private static final String DATA_NAME = "logistics_networks";
     private static final String KEY_NETWORKS = "networks";
     private static final String LEGACY_KEY_NETWORKS = "Networks";
+    private static final String KEY_FAVORITES = "favorites";
 
     // Limits & Warnings for beta
     private static final int WARNING_NODE_COUNT = 200;
@@ -40,6 +42,7 @@ public class NetworkRegistry extends SavedData {
     private final TransferCapabilityCache capabilityCache = new TransferCapabilityCache();
     private final NetworkDispatcher dispatcher = new NetworkDispatcher();
     private final ServerRackLinks rackLinks = new ServerRackLinks();
+    private final Map<UUID, Set<UUID>> favoriteNetworks = new HashMap<>();
     private final NetworkScans scans = new NetworkScans();
 
     public NetworkRegistry() {
@@ -109,6 +112,10 @@ public class NetworkRegistry extends SavedData {
     public void deleteNetwork(UUID id) {
         boolean removed = networks.remove(id) != null;
         dispatcher.delete(id);
+        favoriteNetworks.values().removeIf(favorites -> {
+            favorites.remove(id);
+            return favorites.isEmpty();
+        });
         if (removed) {
             setDirty();
         }
@@ -208,6 +215,22 @@ public class NetworkRegistry extends SavedData {
         }
     }
 
+    public boolean isFavorite(UUID player, UUID network){
+        if(player == null || network == null) return false;
+
+        Set<UUID> favorites = favoriteNetworks.get(player);
+
+        if(favorites == null) return false;
+
+        return favorites.contains(network);
+    }
+
+    public void toggleFavorite(UUID player, UUID network) {
+        Set<UUID> favorites = favoriteNetworks.computeIfAbsent(player, n -> new LinkedHashSet<>());
+        if (!favorites.remove(network)) favorites.add(network);
+        setDirty();
+    }
+
     @Override
     public CompoundTag save(CompoundTag compoundTag, HolderLookup.Provider provider) {
         ListTag list = new ListTag();
@@ -216,6 +239,16 @@ public class NetworkRegistry extends SavedData {
         }
         undecodableNetworks.forEach(tag -> list.add(tag.copy()));
         compoundTag.put(KEY_NETWORKS, list);
+
+        CompoundTag favoritesTag = new CompoundTag();
+        for(Map.Entry<UUID, Set<UUID>> entry : favoriteNetworks.entrySet()){
+            ListTag ids = new ListTag();
+            for (UUID networkId : entry.getValue()){
+                ids.add(NbtUtils.createUUID(networkId));
+            }
+            favoritesTag.put(entry.getKey().toString(), ids);
+        }
+        compoundTag.put(KEY_FAVORITES, favoritesTag);
         return compoundTag;
     }
 
@@ -230,6 +263,15 @@ public class NetworkRegistry extends SavedData {
         if (!registry.networks.isEmpty()) {
             registry.networks.keySet().forEach(registry.dispatcher::markDirty);
             if (Config.debugMode) LOGGER.info("Loaded {} networks.", registry.networks.size());
+        }
+
+        CompoundTag favoritesTag = compoundTag.getCompound(KEY_FAVORITES);
+        for (String playerKey : favoritesTag.getAllKeys()){
+            Set<UUID> favorites = new LinkedHashSet<>();
+            for (Tag idTag : favoritesTag.getList(playerKey, Tag.TAG_INT_ARRAY)) {
+                favorites.add(NbtUtils.loadUUID(idTag));
+            }
+            registry.favoriteNetworks.put(UUID.fromString(playerKey), favorites);
         }
         // Persist legacy-format random colours
         if (compoundTag.contains(LEGACY_KEY_NETWORKS)) {
